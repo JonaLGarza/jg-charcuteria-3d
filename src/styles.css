@@ -1,0 +1,155 @@
+@property --bg {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #f4b8b2;
+}
+@property --ink {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #43101a;
+}
+
+:root {
+  /* Each section takes its colour from the food it shows. */
+  --bg: #f4b8b2;
+  --ink: #43101a;
+  --button: #43101a;
+  --button-ink: #ffe9e2;
+  --display: "Bagel Fat One", system-ui, sans-serif;
+  --squish: linear(0, 0.36 8%, 0.84 18%, 1.13 28%, 1.17 34%, 1.06 48%, 0.98 60%, 0.99 74%, 1);
+  --edge: clamp(1.25rem, 5vw, 5rem);
+  color: var(--ink);
+  background: var(--bg);
+  font: 400 1.0625rem/1.55 "Onest Variable", system-ui, sans-serif;
+  scroll-behavior: smooth;
+  transition: --bg 0.7s ease, --ink 0.35s ease;
+  -webkit-text-size-adjust: 100%;
+}
+:root[data-stage="meat"] { --bg: #7d1423; --ink: #ffe6de; --button: #ffe6de; --button-ink: #7d1423; }
+:root[data-stage="cheese"] { --bg: #f7cf62; --ink: #43230a; --button: #43230a; --button-ink: #fff3cf; }
+:root[data-stage="extra"] { --bg: #4a5826; --ink: #f7f4d2; --button: #f7f4d2; --button-ink: #3b471c; }
+:root[data-stage="build"] { --bg: #f9ddd6; --ink: #43101a; }
+
+*, ::before, ::after { box-sizing: border-box; }
+body { margin: 0; overflow-x: clip; }
+h1, h2 { font-family: var(--display); font-weight: 400; margin: 0; text-wrap: balance; }
+p { margin: 0; text-wrap: pretty; }
+button, input { font: inherit; color: inherit; }
+button, label { touch-action: manipulation; }
+:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
+
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.skip { position: fixed; z-index: 10; top: 0.75rem; left: 50%; translate: -50% -200%; padding: 0.6rem 1.1rem; border-radius: 99px; background: var(--button); color: var(--button-ink); }
+.skip:focus { translate: -50% 0; }
+
+/* Header */
+header { position: fixed; z-index: 5; inset: 0 0 auto; display: flex; align-items: center; justify-content: space-between; padding: 1rem var(--edge); pointer-events: none; }
+header > * { pointer-events: auto; }
+.brand { font: 400 1.4rem/1 var(--display); color: inherit; text-decoration: none; padding-block: 0.6rem; }
+.lang { display: flex; }
+.lang button { min-width: 2.75rem; height: 2.75rem; border: 0; border-radius: 99px; background: none; font-weight: 600; font-size: 0.9375rem; cursor: pointer; }
+.lang button[aria-pressed="true"] { background: var(--button); color: var(--button-ink); }
+
+/* The 3D layer sits behind the page and never takes the pointer. */
+.scene { position: fixed; inset: 0; height: 100lvh; pointer-events: none; opacity: 0; transition: opacity 0.4s; }
+.scene[data-state="ready"] { opacity: 1; }
+
+/* Story */
+main { position: relative; }
+.stage { position: relative; min-height: 170svh; padding-inline: var(--edge); }
+.stage .text { position: sticky; top: 0; min-height: 100svh; display: flex; flex-direction: column; justify-content: center; align-items: flex-start; gap: 1.4rem; width: min(30rem, 38vw); }
+.stage[data-stage="cheese"] .text { margin-left: auto; }
+.stage h1 { font-size: clamp(3.5rem, 8.2vw, 8rem); line-height: 0.92; letter-spacing: -0.01em; }
+.stage h2 { font-size: clamp(2.6rem, 5vw, 4.75rem); line-height: 0.98; }
+.text > p { font-size: 1.1875rem; max-width: 36ch; }
+.hero { min-height: 140svh; }
+.note { font-weight: 600; }
+
+.names { list-style: none; margin: 0; padding: 0; font: 400 1.5rem/1.2 var(--display); }
+.names li { width: fit-content; padding-block: 0.28rem; cursor: default; transition: translate 0.45s var(--squish); }
+.names li:hover { translate: 0.6rem 0; }
+
+.primary, .secondary { display: inline-flex; align-items: center; justify-content: center; min-height: 3.25rem; padding: 0.5rem 1.6rem; border: 0; border-radius: 99px; font-weight: 650; text-decoration: none; cursor: pointer; transition: scale 0.5s var(--squish), background-color 0.2s; }
+.primary { background: var(--button); color: var(--button-ink); }
+.secondary { background: transparent; box-shadow: inset 0 0 0 2px var(--ink); }
+.primary:disabled { opacity: 0.45; cursor: not-allowed; }
+/* Buttons squash like something soft: wider and shorter while pressed. */
+:is(.primary, .secondary, .round):active:not(:disabled) { scale: 1.05 0.88; transition-duration: 0.08s; }
+
+/* Builder */
+.builder { min-height: 100svh; display: grid; grid-template-columns: minmax(0, 1fr) minmax(24rem, 30rem); gap: 2rem; }
+.turntable { position: relative; min-height: 100svh; }
+.turntable-drag { position: absolute; inset: 0; margin-left: calc(var(--edge) * -1); cursor: grab; touch-action: pan-y; }
+.turntable-drag:active { cursor: grabbing; }
+.turntable-controls { position: absolute; bottom: 1.75rem; left: 50%; translate: -50%; display: flex; align-items: center; gap: 0.9rem; white-space: nowrap; pointer-events: none; }
+.round { display: grid; place-items: center; width: 2.75rem; height: 2.75rem; border: 0; border-radius: 50%; background: var(--button); color: var(--button-ink); cursor: pointer; pointer-events: auto; transition: scale 0.5s var(--squish); }
+.flip svg { scale: -1 1; }
+.panel { align-self: center; padding-block: 5.5rem 2rem; display: grid; gap: 1.35rem; min-width: 0; }
+.panel h2 { font-size: clamp(2.2rem, 3.6vw, 3.4rem); }
+
+fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
+legend { padding: 0; margin-bottom: 0.55rem; font-weight: 650; }
+.chips > div { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.panel label:not(.fallback) { position: relative; display: inline-flex; cursor: pointer; }
+.panel label > input:not([readonly]) { position: absolute; z-index: 1; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.panel label > span { display: inline-flex; align-items: center; justify-content: center; min-height: 2.75rem; padding-inline: 1.1rem; border-radius: 99px; background: #fff6f2; white-space: nowrap; user-select: none; transition: scale 0.55s var(--squish), background-color 0.18s, color 0.18s; }
+.panel label:hover > span { background: #ffffff; }
+.panel label:active > span { scale: 1.06 0.86; transition-duration: 0.08s; }
+.panel input:checked + span { background: #9c2334; color: #fff3ee; }
+.panel input:focus-visible + span { outline: 3px solid var(--ink); outline-offset: 2px; }
+
+.sizes { display: flex; padding: 0.25rem; border-radius: 99px; background: #fff6f2; width: 100%; margin-top: 2rem; position: relative; }
+.sizes legend { position: absolute; top: -2.1rem; left: 0; }
+.sizes label { flex: 1; }
+.sizes label > span { flex: 1; background: none; }
+
+.status { min-height: 1.6em; font-weight: 600; }
+.status[data-alert] { color: #9c1a2c; }
+.actions { display: flex; flex-wrap: wrap; gap: 0.75rem; }
+.fallback { display: grid; gap: 0.4rem; }
+.fallback input { width: 100%; padding: 0.7rem 0.9rem; border: 2px solid var(--ink); border-radius: 0.8rem; background: #fff; }
+
+footer { position: relative; padding: 1.5rem var(--edge); font-size: 0.9375rem; }
+
+/* Text drifts in and out with the scroll itself, where the browser can do it off the main thread. */
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    .stage:not(.hero, .builder) { view-timeline: --stage block; }
+    .stage:not(.hero, .builder) .text > * { animation: rise linear both, sink linear both; animation-timeline: --stage; animation-range: entry 45% entry 95%, exit 5% exit 50%; }
+    .stage:not(.hero, .builder) .text > :nth-child(2) { animation-range: entry 55% entry 100%, exit 5% exit 50%; }
+    .stage:not(.hero, .builder) .text > :nth-child(3) { animation-range: entry 65% entry 105%, exit 5% exit 50%; }
+  }
+}
+@keyframes rise { from { opacity: 0; transform: translateY(3.5rem); } }
+@keyframes sink { to { opacity: 0; transform: translateY(-3.5rem); } }
+
+::view-transition-old(root), ::view-transition-new(root) { animation-duration: 0.22s; }
+
+/* Tall and narrow: food on top, words below. */
+@media (max-width: 899px) {
+  .stage .text { width: auto; justify-content: flex-end; padding-bottom: 2rem; gap: 0.85rem; }
+  .stage[data-stage="cheese"] .text { margin-left: 0; }
+  .stage h1 { font-size: clamp(3.4rem, 17vw, 6rem); }
+  .stage h2 { font-size: clamp(2.3rem, 11vw, 4rem); }
+  .text > p { font-size: 1.0625rem; }
+  .names { font-size: 1.15rem; display: flex; flex-wrap: wrap; gap: 0 1.1rem; }
+
+  .builder { grid-template-columns: minmax(0, 1fr); grid-template-rows: 45svh auto; gap: 0; }
+  .turntable { min-height: 0; }
+  .turntable-drag { margin-right: calc(var(--edge) * -1); }
+  .turntable-controls { bottom: 0; font-size: 0.9375rem; }
+  .panel { align-self: start; padding-block: 0.9rem 0.5rem; gap: 0.7rem; }
+  .panel h2 { font-size: 1.9rem; }
+  .sizes { margin-top: 0; }
+  .sizes legend { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  legend { margin-bottom: 0.3rem; font-size: 0.9375rem; }
+  /* One swipeable row per category keeps the board in view while choosing. */
+  .chips > div { flex-wrap: nowrap; overflow-x: auto; margin-inline: calc(var(--edge) * -1); padding: 3px var(--edge); scrollbar-width: none; scroll-snap-type: x proximity; }
+  .chips label { scroll-snap-align: center; }
+  .actions > * { flex: 1; padding-inline: 1rem; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root { scroll-behavior: auto; }
+  *, ::before, ::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }
+}

@@ -1,0 +1,49 @@
+# JG Charcutería 3D
+
+An interactive 3D charcuterie board. Scroll and the food falls into place; at the end, the board is yours to rebuild, turn and share.
+
+Built with React 19, TypeScript, Three.js and React Three Fiber. In Spanish and English (`?lang=en`).
+
+![The opening screen: ingredients floating above a walnut board](public/og.jpg)
+
+## What to look at
+
+- **Everything is modelled in code.** The 14 ingredients, the board and all textures come from geometry functions and canvas painting ([`src/scene/food.ts`](src/scene/food.ts), [`src/scene/textures.ts`](src/scene/textures.ts)). No downloaded models, no image files, no HDR.
+- **Ingredients find their own place.** [`layoutBoard`](src/lib/layout.ts) treats each one as a circle that repels its neighbours and stays on the board. It is deterministic, and the tests check **every possible combination** on all three board sizes.
+- **Scroll drives the scene, springs finish it.** Scroll sets where each piece should be; a damped spring with a bounce takes it there ([`src/scene/Board.tsx`](src/scene/Board.tsx)). Scrolling back up plays it in reverse.
+- **It only draws when something moves.** The canvas renders on demand and stops once the board is at rest.
+- **Modern CSS for the rest.** Registered colour properties for the section changes, scroll-driven animations for the text, `linear()` spring easing for the buttons, and a view transition for the language switch.
+
+## Accessibility and resilience
+
+- The builder uses native radio buttons and checkboxes; changes are announced, and focusing an ingredient lifts it in 3D.
+- With reduced motion, the board is shown already assembled and nothing floats or bounces.
+- Without WebGL, or if the 3D code fails to load, the builder still works.
+- axe checks run on every section in CI.
+
+## Size (gzip)
+
+| Part | Size |
+| --- | --- |
+| Page (React, UI, text) | 75 KB |
+| 3D scene, loaded separately | 254 KB |
+| CSS | 6 KB |
+
+## Run it
+
+```bash
+yarn install
+yarn dev
+```
+
+| Command | What it does |
+| --- | --- |
+| `yarn test` | Layout and share-link tests |
+| `yarn build && yarn test:e2e` | Playwright tests on desktop and mobile |
+| `yarn lint` | ESLint |
+
+If Playwright has no browser of its own, set `CHROMIUM_PATH`.
+
+## Deployment
+
+CI deploys `main` to GitHub Pages once the repository is public and Pages is set to **GitHub Actions** in the repository settings.
