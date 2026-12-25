@@ -5,14 +5,20 @@ import { INGREDIENTS, SIZES, type IngredientId } from "../lib/ingredients";
 import { layoutBoard, type Slot } from "../lib/layout";
 import { motion, useStore } from "../store";
 import { buildBoard, buildIngredient } from "./food";
+import { photograph } from "./photo";
 import { clamp01, landing, shotAt, smooth } from "./story";
 
 /** Half the handle's length: turns the board around its visual centre. */
 const HANDLE_OFFSET = 0.5;
 
+/** Height of the page header, in pixels. */
+const HEADER = 78;
+
 const STIFFNESS = 120;
 const DAMPING = 15;
 const STEP = 1 / 120;
+
+const clamp = (n: number, limit: number) => Math.min(limit, Math.max(-limit, n));
 
 interface Actor {
   id: IngredientId;
@@ -28,6 +34,9 @@ interface Actor {
   scale: number;
   scaleVel: number;
   slot: Slot;
+  /** Invisible cylinder around the piece: cheap to hit-test and easier to grab than the food itself. */
+  hit: THREE.Mesh;
+  height: number;
 }
 
 /** Idle bobbing. `phase` keeps the pieces out of step. */
@@ -54,13 +63,18 @@ export async function prepare() {
 }
 
 function createActors(): Actor[] {
+  const hitMaterial = new THREE.MeshBasicMaterial({ visible: false });
   return INGREDIENTS.map((item, i) => {
     const peers = INGREDIENTS.filter((o) => o.category === item.category);
     const air = new THREE.Vector3(...AIR[item.id]);
+    const group = models.get(item.id) ?? buildIngredient(item.id);
+    const height = new THREE.Box3().setFromObject(group).max.y;
+    const hit = new THREE.Mesh(new THREE.CylinderGeometry(item.radius * 0.95, item.radius * 0.95, height, 16).translate(0, height / 2, 0), hitMaterial);
+    group.add(hit);
     return {
-      id: item.id, category: item.category, turn: item.turn, air,
+      id: item.id, hit, height, category: item.category, turn: item.turn, air,
       order: peers.findIndex((p) => p.id === item.id) / (peers.length - 1),
-      group: models.get(item.id) ?? buildIngredient(item.id),
+      group,
       tilt: new THREE.Euler(0.5 + Math.sin(i * 1.7) * 0.2, i * 1.3, Math.cos(i * 2.3) * 0.28),
       // Starts exactly where the poster image shows it, so the swap is invisible.
       pos: air.clone().setY(air.y + float(0, air.x)), vel: new THREE.Vector3(), scaleVel: 0,
@@ -73,6 +87,12 @@ function createActors(): Actor[] {
 export function Board({ reduced }: { reduced: boolean }) {
   const size = useStore((s) => s.size);
   const picks = useStore((s) => s.picks);
+  const spots = useStore((s) => s.spots);
+  const three = useThree();
+  const threeRef = useRef(three);
+  threeRef.current = three;
+  const held = useRef<{ id: IngredientId; spot: Slot } | null>(null);
+  const boardRef = useRef<THREE.Group>(null);
   const invalidate = useThree((s) => s.invalidate);
   const turntable = useRef<THREE.Group>(null);
   const actors = useMemo(createActors, []);
@@ -84,10 +104,72 @@ export function Board({ reduced }: { reduced: boolean }) {
   useEffect(() => () => wood.geometry.dispose(), [wood]);
 
   useEffect(() => {
-    const slots = layoutBoard(picks, size);
+    const slots = layoutBoard(picks, size, spots);
     for (const a of actors) a.slot = slots.get(a.id) ?? a.slot;
     invalidate();
-  }, [actors, picks, size, invalidate]);
+  }, [actors, picks, size, spots, invalidate]);
+
+  useEffect(() => {
+    const ray = new THREE.Raycaster();
+    const ground = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+    const aim = (x: number, y: number) => {
+      const { camera, gl } = threeRef.current;
+      const box = gl.domElement.getBoundingClientRect();
+      ray.setFromCamera(new THREE.Vector2(((x - box.left) / box.width) * 2 - 1, 1 - ((y - box.top) / box.height) * 2), camera);
+    };
+    motion.scene = {
+      pick(x, y) {
+        aim(x, y);
+        const { picks: current } = useStore.getState();
+        const [first] = ray.intersectObjects(actors.filter((a) => current.includes(a.id)).map((a) => a.hit), false);
+        return actors.find((a) => a.hit === first?.object)?.id ?? null;
+      },
+      placeOf: (id) => actors.find((a) => a.id === id)?.slot ?? null,
+      isOnBoard({ x, z }) {
+        const { w, d } = SIZES[useStore.getState().size];
+        return Math.abs(x) <= w / 2 + 0.2 && Math.abs(z) <= d / 2 + 0.2;
+      },
+      spotAt(x, y) {
+        aim(x, y);
+        const point = ray.ray.intersectPlane(ground, new THREE.Vector3());
+        if (!point || !boardRef.current) return null;
+        boardRef.current.worldToLocal(point);
+        return { x: point.x, z: point.z };
+      },
+      hold(piece) {
+        held.current = piece;
+        const s = useStore.getState();
+        // The others make room while the piece is still in the air.
+        const slots = layoutBoard(s.picks, s.size, piece ? { ...s.spots, [piece.id]: piece.spot } : s.spots);
+        for (const a of actors) a.slot = slots.get(a.id) ?? a.slot;
+        invalidate();
+      },
+      photo(width, height) {
+        const { gl, scene, camera } = threeRef.current;
+        const mesh = boardRef.current!.children.find((c): c is THREE.Mesh => c instanceof THREE.Mesh)!;
+        // Everything lands for the picture, even a piece that is selected or still falling.
+        const { picks: current } = useStore.getState();
+        const live = actors.map((a) => ({ a, position: a.group.position.clone(), scale: a.group.scale.x, visible: a.group.visible }));
+        for (const { a } of live) {
+          a.group.position.set(a.slot.x, 0, a.slot.z);
+          a.group.scale.setScalar(1);
+          a.group.visible = current.includes(a.id);
+        }
+        const canvas = photograph(gl, scene, mesh, width, height);
+        for (const { a, position, scale, visible } of live) {
+          a.group.position.copy(position);
+          a.group.scale.setScalar(scale);
+          a.group.visible = visible;
+        }
+        // Redraw the page before the browser paints, so nothing flickers.
+        gl.render(scene, camera);
+        return canvas;
+      },
+    };
+    return () => {
+      motion.scene = null;
+    };
+  }, [actors, invalidate]);
 
   useEffect(() => {
     motion.wake = invalidate;
@@ -102,7 +184,7 @@ export function Board({ reduced }: { reduced: boolean }) {
     const dt = Math.min(delta, 1 / 20);
     if (!HOLD_POSE) clock.current += dt;
     const time = clock.current;
-    const { picks: current, highlighted } = useStore.getState();
+    const { picks: current, highlighted, selected } = useStore.getState();
     const p = reduced ? Math.max(motion.progress, 4) : motion.progress;
     let moving = false;
 
@@ -125,7 +207,10 @@ export function Board({ reduced }: { reduced: boolean }) {
         target.y += float(time, a.air.x) * (1 - land);
         moving ||= picked;
       }
-      if (highlighted === a.id && picked) target.y += 0.45;
+      if (held.current?.id === a.id) {
+        const { w, d } = SIZES[size];
+        target.set(clamp(held.current.spot.x, w / 2), 0.6, clamp(held.current.spot.z, d / 2));
+      } else if ((highlighted === a.id || selected === a.id) && picked) target.y += 0.45;
       if (!picked) target.y += 2.6;
       const wanted = picked ? 1 : 0;
 
@@ -152,6 +237,9 @@ export function Board({ reduced }: { reduced: boolean }) {
       scratch.flat.setFromEuler(scratch.e);
       scratch.air.setFromEuler(a.tilt);
       a.group.position.copy(a.pos);
+      // Keep the hit area reaching down to the board: a piece that lifts under the pointer must not slip away from it.
+      a.hit.position.y = -a.pos.y;
+      a.hit.scale.y = (a.height + a.pos.y) / a.height;
       a.group.quaternion.slerpQuaternions(scratch.air, scratch.flat, smooth(Math.min(1, land * 1.15)));
       a.group.scale.setScalar(Math.max(a.scale, 0.001));
       a.group.visible = a.scale > 0.01;
@@ -197,12 +285,25 @@ export function Board({ reduced }: { reduced: boolean }) {
     camera.zoom = Math.min(1, aspect / (isWide ? 1.7 : 1.02));
     (camera as THREE.PerspectiveCamera).setViewOffset(screen.width, screen.height, -ox * screen.width, -oy * screen.height, screen.width, screen.height);
 
+    const tagged = held.current?.id ?? selected ?? highlighted;
+    const actor = actors.find((a) => a.id === tagged);
+    if (motion.tag && actor && turntable.current) {
+      turntable.current.updateMatrixWorld();
+      camera.updateMatrixWorld();
+      const point = scratch.target.set(0, actor.height + 0.12, 0).applyMatrix4(actor.group.matrixWorld).project(camera);
+      const half = motion.tag.offsetWidth / 2 + 8;
+      const x = Math.min(screen.width - half, Math.max(half, ((point.x + 1) / 2) * screen.width));
+      // Below the page header, which would cover its button on short screens.
+      const y = Math.max(HEADER + motion.tag.offsetHeight, ((1 - point.y) / 2) * screen.height);
+      motion.tag.style.transform = `translate(${x}px, ${y}px) translate(-50%, -100%)`;
+    }
+
     if (moving) invalidate();
   });
 
   return (
     <group ref={turntable}>
-      <group position-x={-HANDLE_OFFSET}>
+      <group ref={boardRef} position-x={-HANDLE_OFFSET}>
         <primitive object={wood} />
         {actors.map((a) => (
           <primitive key={a.id} object={a.group} />

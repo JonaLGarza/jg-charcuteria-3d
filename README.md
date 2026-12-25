@@ -10,6 +10,8 @@ Built with React 19, TypeScript, Three.js and React Three Fiber. In Spanish and 
 
 - **Everything is modelled in code.** The 14 ingredients, the board and all textures come from geometry functions and canvas painting ([`src/scene/food.ts`](src/scene/food.ts), [`src/scene/textures.ts`](src/scene/textures.ts)). No downloaded models, no image files, no HDR.
 - **Ingredients find their own place.** [`layoutBoard`](src/lib/layout.ts) treats each one as a circle that repels its neighbours and stays on the board. It is deterministic, and the tests check **every possible combination** on all three board sizes.
+- **You can touch the food.** Drag a piece and the others make room while it is still in the air; tap it to name it, move it or remove it. Dragging the board turns it, and on phones swiping over the food still scrolls the page ([`src/components/Turntable.tsx`](src/components/Turntable.tsx)).
+- **It ends somewhere.** Order the board on WhatsApp with everything written out, save a photo rendered at full size, or share a link that restores every piece in its place.
 - **Scroll drives the scene, springs finish it.** Scroll sets where each piece should be; a damped spring with a bounce takes it there ([`src/scene/Board.tsx`](src/scene/Board.tsx)). Scrolling back up plays it in reverse.
 - **It only draws when something moves.** The canvas renders on demand and stops once the board is at rest.
 - **The 3D waits for you.** The opening screen is a picture of the scene's exact first frame; Three.js loads on the first move, touch or scroll and takes over in place. Lighthouse scores 100 in every category, on mobile and desktop. After changing the models or the opening shot, regenerate the picture with [`scripts/poster.mjs`](scripts/poster.mjs).

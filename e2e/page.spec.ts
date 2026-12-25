@@ -1,4 +1,5 @@
 import AxeBuilder from "@axe-core/playwright";
+import { statSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
 
 const goTo = (page: Page, stage: string) =>
@@ -61,12 +62,81 @@ test.describe("builder", () => {
     const area = page.getByTestId("drag");
     const box = (await area.boundingBox())!;
     const before = await page.locator(".turntable").screenshot();
-    const y = Math.max(box.y, 0) + 150;
-    await page.mouse.move(box.x + 100, y);
+    // Starts at the edge, where there is no food to grab.
+    const y = Math.max(box.y, 0) + 84;
+    await page.mouse.move(box.x + 6, y);
     await page.mouse.down();
-    await page.mouse.move(box.x + 250, y, { steps: 4 });
+    await page.mouse.move(box.x + 156, y, { steps: 4 });
     await page.mouse.up();
+    expect(page.url()).not.toContain("_");
     await expect.poll(async () => (await page.locator(".turntable").screenshot()).equals(before)).toBe(false);
+  });
+
+  /** Sweeps the pointer over the board until the name tag shows `name`. */
+  const find = async (page: Page, name: string) => {
+    const box = (await page.getByTestId("drag").boundingBox())!;
+    for (let y = Math.max(box.y, 0) + 80; y < Math.min(box.y + box.height, page.viewportSize()!.height); y += 26)
+      for (let x = Math.max(box.x, 0) + 10; x < box.x + box.width; x += 30) {
+        await page.mouse.move(x, y);
+        if ((await page.locator(".tag").textContent()) === name) return { x, y };
+      }
+    throw new Error(`${name} is not on the board`);
+  };
+
+  test("a piece can be dragged elsewhere, tidied back and removed from the 3D board", async ({ page }) => {
+    test.slow();
+    await shrink(page);
+    await page.goto("");
+    await ready(page);
+    await goTo(page, "build");
+    await page.waitForTimeout(1500);
+
+    const at = await find(page, "Brie");
+    await page.mouse.down();
+    await page.mouse.move(at.x + 40, at.y + 30, { steps: 3 });
+    await page.mouse.move(at.x + 80, at.y + 40, { steps: 3 });
+    await page.mouse.up();
+    await expect(page).toHaveURL(/\.brie_-?\d+_-?\d+\./);
+
+    await page.getByRole("button", { name: "Volver a acomodar" }).click();
+    await expect(page).toHaveURL(/\.brie\./);
+    await page.waitForTimeout(1000);
+
+    const again = await find(page, "Brie");
+    await page.mouse.click(again.x, again.y);
+    await page.getByRole("button", { name: "Quitar Brie" }).click();
+    await expect(page.getByRole("checkbox", { name: "Brie" })).not.toBeChecked();
+  });
+
+  test("the photo is a real picture of the board", async ({ page, isMobile }) => {
+    test.skip(isMobile, "Phones use their own share sheet.");
+    test.slow();
+    await shrink(page);
+    await page.goto("");
+    await ready(page);
+    await goTo(page, "build");
+    const download = page.waitForEvent("download");
+    await page.getByRole("button", { name: "Guardar foto" }).click();
+    const file = await download;
+    expect(file.suggestedFilename()).toBe("mi-tabla-jg-charcuteria.jpg");
+    // A blank picture with only text would be far smaller.
+    expect(statSync(await file.path()).size).toBeGreaterThan(90_000);
+  });
+
+  test("ordering opens WhatsApp with the board written out", async ({ page }) => {
+    await without3D(page);
+    await page.goto("?board=s.brie.uvas");
+    await page.getByRole("button", { name: "Pedir por WhatsApp" }).click();
+    const dialog = page.getByRole("dialog", { name: "Pide tu tabla" });
+    await dialog.getByLabel("Personas").fill("8");
+    await dialog.getByLabel("Fecha").fill("2027-01-31");
+    const { violations } = await new AxeBuilder({ page }).include("dialog").analyze();
+    expect(violations.map((v) => v.id)).toEqual([]);
+    const href = new URL((await dialog.getByRole("link", { name: "Abrir WhatsApp" }).getAttribute("href"))!);
+    expect(href.origin + href.pathname).toBe("https://wa.me/528442467668");
+    expect(href.searchParams.get("text")).toMatch(/Chica\n• Quesos: Brie\n• Antojos: Uvas\n• Personas: 8\n• Fecha: domingo,? 31 de enero de 2027\nhttp.*board=s\.brie\.uvas$/);
+    await dialog.getByRole("button", { name: "Cerrar" }).click();
+    await expect(dialog).toBeHidden();
   });
 
   test("a full board explains why nothing was added", async ({ page }) => {
@@ -90,8 +160,8 @@ test.describe("builder", () => {
     await context.grantPermissions(["clipboard-read", "clipboard-write"]);
     await page.goto("?board=l.miel.oaxaca&lang=en");
     await expect(page.getByText("2 of 14 ingredients")).toBeAttached();
-    await page.getByRole("button", { name: "Copy my board" }).click();
-    await expect(page.getByRole("button", { name: "Board copied" })).toBeVisible();
+    await page.getByRole("button", { name: "Copy link" }).click();
+    await expect(page.getByRole("button", { name: "Link copied" })).toBeVisible();
     const text = await page.evaluate(() => navigator.clipboard.readText());
     expect(text).toContain("My JG Charcutería board (large): Honey and Oaxaca cheese.");
     expect(text).toContain("?lang=en&board=l.miel.oaxaca");

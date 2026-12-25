@@ -1,71 +1,18 @@
-import { useEffect, useRef, useState, type PointerEvent } from "react";
+import { useEffect, useRef, useState } from "react";
 import { COPY, listNames } from "../copy";
 import { CATEGORIES, getIngredient, INGREDIENTS, SIZES, type IngredientId, type SizeId } from "../lib/ingredients";
+import { composePhoto, savePhoto } from "../lib/photo";
 import { motion, shareUrl, useStore } from "../store";
-
-/** The empty area over the 3D board. Horizontal drags turn it; vertical ones still scroll the page. */
-function Turntable() {
-  const lang = useStore((s) => s.lang);
-  const t = COPY[lang].builder;
-  const last = useRef({ x: 0, time: 0 });
-
-  const move = (e: PointerEvent) => {
-    if (!motion.dragging) return;
-    const turn = (e.clientX - last.current.x) * 0.008;
-    const seconds = Math.max(0.008, (e.timeStamp - last.current.time) / 1000);
-    motion.yaw += turn;
-    motion.spin = Math.max(-7, Math.min(7, turn / seconds));
-    last.current = { x: e.clientX, time: e.timeStamp };
-    motion.wake();
-  };
-  const stop = () => {
-    motion.dragging = false;
-    motion.wake();
-  };
-  const nudge = (speed: number) => {
-    motion.spin = speed;
-    motion.wake();
-  };
-
-  return (
-    <div className="turntable">
-      <div
-        className="turntable-drag"
-        data-testid="drag"
-        onPointerDown={(e) => {
-          e.currentTarget.setPointerCapture(e.pointerId);
-          motion.dragging = true;
-          motion.spin = 0;
-          last.current = { x: e.clientX, time: e.timeStamp };
-        }}
-        onPointerMove={move}
-        onPointerUp={stop}
-        onPointerCancel={stop}
-      />
-      <div className="turntable-controls">
-        <button type="button" className="round" aria-label={t.left} onClick={() => nudge(-2.6)}>
-          <Arrow />
-        </button>
-        <span aria-hidden>{t.drag}</span>
-        <button type="button" className="round flip" aria-label={t.right} onClick={() => nudge(2.6)}>
-          <Arrow />
-        </button>
-      </div>
-    </div>
-  );
-}
-
-const Arrow = () => (
-  <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-    <path d="M5 12a7.5 5 0 1 0 5-4.6M10 3.5 6.4 7.6l4.4 3" />
-  </svg>
-);
+import { OrderDialog } from "./OrderDialog";
+import { Turntable } from "./Turntable";
 
 export function Builder() {
-  const { lang, size, picks, notice, setSize, toggle, surprise, highlight } = useStore();
+  const { lang, size, picks, spots, highlighted, notice, sceneReady, setSize, toggle, surprise, highlight } = useStore();
   const copy = COPY[lang];
   const t = copy.builder;
   const [copied, setCopied] = useState<"idle" | "done" | "failed">("idle");
+  const [photo, setPhoto] = useState<"idle" | "busy" | "failed">("idle");
+  const order = useRef<HTMLDialogElement>(null);
   const { max } = SIZES[size];
   const names = (ids: readonly IngredientId[]) => listNames(ids.map((id) => getIngredient(id)[lang]), lang);
 
@@ -73,14 +20,14 @@ export function Builder() {
   useEffect(() => {
     setCopied("idle");
     return useStore.subscribe((s, prev) => {
-      if (s.picks === prev.picks && s.size === prev.size) return;
+      if (s.picks === prev.picks && s.size === prev.size && s.spots === prev.spots) return;
       history.replaceState(null, "", shareUrl(s) + location.hash);
       setCopied("idle");
     });
   }, []);
 
   const copyBoard = async () => {
-    const link = shareUrl({ lang, size, picks });
+    const link = shareUrl({ lang, size, picks, spots });
     try {
       await navigator.clipboard.writeText(`${copy.summary(t.sizes[size], names(picks))}\n${link}`);
       setCopied("done");
@@ -89,7 +36,26 @@ export function Builder() {
     }
   };
 
+  const openOrder = () => {
+    order.current?.showModal();
+    // Start at the heading: focusing the first field would pop up a phone's keyboard over the summary.
+    order.current?.querySelector("h2")?.focus();
+  };
+
+  const takePhoto = async () => {
+    const { scene } = motion;
+    if (!scene) return;
+    setPhoto("busy");
+    try {
+      await savePhoto(await composePhoto(scene.photo, `${t.sizes[size]}: ${names(picks)}`));
+      setPhoto("idle");
+    } catch {
+      setPhoto("failed");
+    }
+  };
+
   const message =
+    photo === "failed" ? t.photoFailed :
     notice?.kind === "full" ? t.full : notice?.kind === "trimmed" ? t.trimmed(names(notice.ids)) : picks.length === 0 ? t.empty : t.count(picks.length, max);
 
   return (
@@ -113,7 +79,7 @@ export function Builder() {
             <legend>{t.categories[category]}</legend>
             <div>
               {INGREDIENTS.filter((i) => i.category === category).map((i) => (
-                <label key={i.id} onPointerEnter={(e) => e.pointerType === "mouse" && highlight(i.id)} onPointerLeave={() => highlight(null)}>
+                <label key={i.id} data-lit={highlighted === i.id || undefined} onPointerEnter={(e) => e.pointerType === "mouse" && highlight(i.id)} onPointerLeave={() => highlight(null)}>
                   <input
                     type="checkbox"
                     checked={picks.includes(i.id)}
@@ -133,21 +99,32 @@ export function Builder() {
         </p>
 
         <div className="actions">
-          <button type="button" className="primary" onClick={copyBoard} disabled={picks.length === 0}>
-            {copied === "done" ? t.copied : t.copy}
+          <button type="button" className="primary" onClick={openOrder} disabled={picks.length === 0}>
+            {copy.order.open}
           </button>
           <button type="button" className="secondary" onClick={surprise}>
             {t.surprise}
+          </button>
+        </div>
+        <div className="more">
+          {sceneReady && (
+            <button type="button" className="link" onClick={takePhoto} disabled={picks.length === 0 || photo === "busy"}>
+              {t.photo}
+            </button>
+          )}
+          <button type="button" className="link" onClick={copyBoard} disabled={picks.length === 0}>
+            {copied === "done" ? t.copied : t.copy}
           </button>
         </div>
         <p className="sr-only" role="status">{copied === "done" ? t.copied : ""}</p>
         {copied === "failed" && (
           <label className="fallback">
             {t.copyFailed}
-            <input readOnly value={shareUrl({ lang, size, picks })} onFocus={(e) => e.currentTarget.select()} />
+            <input readOnly value={shareUrl({ lang, size, picks, spots })} onFocus={(e) => e.currentTarget.select()} />
           </label>
         )}
       </div>
+      <OrderDialog ref={order} />
     </section>
   );
 }

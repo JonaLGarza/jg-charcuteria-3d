@@ -155,9 +155,15 @@ export default function App() {
         aria-label={picks.length ? t.board(listNames(picks.map((id) => getIngredient(id)[lang].toLowerCase()), lang)) : t.builder.empty}
       >
         {awake && scene !== "failed" && (
-          <SceneBoundary onFail={() => setScene("failed")}>
+          <SceneBoundary onFail={() => {
+              setScene("failed");
+              useStore.setState({ sceneReady: false });
+            }}>
             <Suspense>
-              <Scene reduced={reduced} onReady={() => setScene("ready")} />
+              <Scene reduced={reduced} onReady={() => {
+                setScene("ready");
+                useStore.setState({ sceneReady: true });
+              }} />
             </Suspense>
           </SceneBoundary>
         )}

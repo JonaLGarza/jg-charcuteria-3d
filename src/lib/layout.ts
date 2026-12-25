@@ -5,7 +5,12 @@ export interface Slot {
   z: number;
 }
 
+/** Places chosen by hand, in board units from the centre. */
+export type Spots = Partial<Record<IngredientId, Slot>>;
+
 const ITERATIONS = 260;
+
+const clamp = (n: number, limit: number) => Math.min(limit, Math.max(-limit, n));
 
 /**
  * Finds a place on the board for every picked ingredient.
@@ -15,28 +20,34 @@ const ITERATIONS = 260;
  * early iterations keep the composition and late ones only resolve overlaps. No randomness: the
  * same picks always give the same board, whatever order they were chosen in.
  */
-export function layoutBoard(picks: readonly IngredientId[], size: SizeId): Map<IngredientId, Slot> {
+export function layoutBoard(picks: readonly IngredientId[], size: SizeId, spots: Spots = {}): Map<IngredientId, Slot> {
   const halfW = SIZES[size].w / 2;
   const halfD = SIZES[size].d / 2;
   const nodes = [...picks].sort().map((id) => {
     const { radius: r, anchor } = getIngredient(id);
-    const home = { x: anchor[0] * (halfW - r), z: anchor[1] * (halfD - r) };
-    return { id, r, home, x: home.x, z: home.z };
+    const spot = spots[id];
+    const home = spot
+      ? { x: clamp(spot.x, halfW - r), z: clamp(spot.z, halfD - r) }
+      : { x: anchor[0] * (halfW - r), z: anchor[1] * (halfD - r) };
+    // A piece placed by hand holds its ground; the others make room for it.
+    return { id, r, home, grip: spot ? 6 : 1, x: home.x, z: home.z };
   });
 
   for (let step = 0; step < ITERATIONS; step++) {
     const pull = 0.06 * Math.max(0, 1 - step / (ITERATIONS * 0.6));
     for (const n of nodes) {
-      n.x += (n.home.x - n.x) * pull;
-      n.z += (n.home.z - n.z) * pull;
+      n.x += (n.home.x - n.x) * pull * n.grip;
+      n.z += (n.home.z - n.z) * pull * n.grip;
     }
     for (let i = 0; i < nodes.length; i++) {
       for (let j = i + 1; j < nodes.length; j++) {
         const a = nodes[i];
         const b = nodes[j];
-        const dx = b.x - a.x;
+        let dx = b.x - a.x;
         const dz = b.z - a.z;
-        const dist = Math.hypot(dx, dz) || 1e-6;
+        // Two pieces dropped on the very same point still need a way out.
+        if (dx === 0 && dz === 0) dx = 1e-6;
+        const dist = Math.hypot(dx, dz);
         const overlap = a.r + b.r - dist;
         if (overlap <= 0) continue;
         const ux = (dx / dist) * overlap * 0.5;
@@ -48,8 +59,8 @@ export function layoutBoard(picks: readonly IngredientId[], size: SizeId): Map<I
       }
     }
     for (const n of nodes) {
-      n.x = Math.min(halfW - n.r, Math.max(n.r - halfW, n.x));
-      n.z = Math.min(halfD - n.r, Math.max(n.r - halfD, n.z));
+      n.x = clamp(n.x, halfW - n.r);
+      n.z = clamp(n.z, halfD - n.r);
     }
   }
   return new Map(nodes.map((n) => [n.id, { x: n.x, z: n.z }]));
