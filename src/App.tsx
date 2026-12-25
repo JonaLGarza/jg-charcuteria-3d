@@ -6,7 +6,41 @@ import { CATEGORIES, getIngredient } from "./lib/ingredients";
 import { STAGES } from "./scene/story";
 import { motion, useStore } from "./store";
 
-const Scene = lazy(() => import("./scene/Scene"));
+const Scene = lazy(async () => {
+  const scene = await import("./scene/Scene");
+  await scene.prepare();
+  return scene;
+});
+
+const WAKE_EVENTS = ["pointermove", "pointerdown", "touchstart", "wheel", "scroll", "keydown"] as const;
+
+/**
+ * The opening screen is a picture of the scene's first frame; the real one starts with the visitor's first
+ * move. People who only glance at the page never pay for the 3D code.
+ */
+const onFirstMove = (() => {
+  let moved = false;
+  let notify = () => {};
+  const wake = () => {
+    moved = true;
+    for (const e of WAKE_EVENTS) removeEventListener(e, wake);
+    notify();
+  };
+  // Listens from the moment this file runs, so a move made before React is ready still counts.
+  for (const e of WAKE_EVENTS) addEventListener(e, wake, { passive: true });
+  return {
+    subscribe: (fn: () => void) => {
+      notify = fn;
+      return () => {
+        notify = () => {};
+      };
+    },
+    read: () => moved,
+  };
+})();
+
+/** The poster shows the default board with everything in the air, so other openings go straight to 3D. */
+const posterFits = !new URLSearchParams(location.search).has("board");
 
 const hasWebGL = (() => {
   try {
@@ -79,8 +113,9 @@ function LangSwitch() {
   return (
     <div className="lang" role="group" aria-label={COPY[lang].langLabel}>
       {(["es", "en"] as const).map((l) => (
-        <button key={l} type="button" aria-pressed={lang === l} aria-label={l === "es" ? "Español" : "English"} onClick={() => change(l)}>
+        <button key={l} type="button" aria-pressed={lang === l} onClick={() => change(l)}>
           {l.toUpperCase()}
+          <span className="sr-only">, {l === "es" ? "Español" : "English"}</span>
         </button>
       ))}
     </div>
@@ -94,6 +129,8 @@ export default function App() {
   const t = COPY[lang];
   const reduced = useReducedMotion();
   const [scene, setScene] = useState<"loading" | "ready" | "failed">(hasWebGL ? "loading" : "failed");
+  const moved = useSyncExternalStore(onFirstMove.subscribe, onFirstMove.read);
+  const awake = moved || reduced || !posterFits;
   useScrollStory();
 
   useEffect(() => {
@@ -110,13 +147,14 @@ export default function App() {
         <LangSwitch />
       </header>
 
+      {posterFits && !reduced && <div className="poster" data-hidden={scene === "ready" || undefined} aria-hidden />}
       <div
         className="scene"
         data-state={scene}
         role="img"
         aria-label={picks.length ? t.board(listNames(picks.map((id) => getIngredient(id)[lang].toLowerCase()), lang)) : t.builder.empty}
       >
-        {scene !== "failed" && (
+        {awake && scene !== "failed" && (
           <SceneBoundary onFail={() => setScene("failed")}>
             <Suspense>
               <Scene reduced={reduced} onReady={() => setScene("ready")} />

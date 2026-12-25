@@ -11,7 +11,11 @@ const goTo = (page: Page, stage: string) =>
 /** Software rendering cost grows with every pixel, so 3D tests use the smallest screen that keeps each layout. */
 const shrink = (page: Page) => page.setViewportSize((page.viewportSize()?.width ?? 0) >= 900 ? { width: 920, height: 480 } : { width: 340, height: 560 });
 
-const ready = (page: Page) => expect(page.locator(".scene")).toHaveAttribute("data-state", "ready", { timeout: 40_000 });
+/** The 3D scene starts with the visitor's first move. */
+const ready = async (page: Page) => {
+  await page.mouse.move(20, 200);
+  await expect(page.locator(".scene")).toHaveAttribute("data-state", "ready", { timeout: 40_000 });
+};
 
 /** Skips the 3D scene, so tests about the page itself stay fast without a GPU. */
 const without3D = (page: Page) =>
@@ -92,6 +96,19 @@ test.describe("builder", () => {
     expect(text).toContain("My JG Charcutería board (large): Honey and Oaxaca cheese.");
     expect(text).toContain("?lang=en&board=l.miel.oaxaca");
   });
+});
+
+test("the 3D code waits for the first move, then replaces the poster", async ({ page }) => {
+  test.slow();
+  await shrink(page);
+  const scripts: string[] = [];
+  page.on("request", (r) => r.resourceType() === "script" && scripts.push(r.url()));
+  await page.goto("");
+  await expect(page.locator(".poster")).toBeVisible();
+  await page.waitForTimeout(500);
+  expect(scripts.filter((s) => s.includes("Scene"))).toEqual([]);
+  await ready(page);
+  await expect(page.locator(".poster")).toHaveCSS("opacity", "0");
 });
 
 test("the page takes the colour of each section and fits the screen", async ({ page }) => {

@@ -4,6 +4,8 @@ import * as THREE from "three";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 import { Board } from "./Board";
 
+export { prepare } from "./Board";
+
 /** Soft studio reflections, generated on the GPU instead of downloading an HDR file. */
 function Studio() {
   const gl = useThree((s) => s.gl);
@@ -36,7 +38,8 @@ export default function Scene({ reduced, onReady }: { reduced: boolean; onReady:
       onCreated={({ gl }) => {
         gl.toneMapping = THREE.NeutralToneMapping;
         gl.toneMappingExposure = 1.05;
-        onReady();
+        // Two frames later the first picture is on screen and the poster can go.
+        requestAnimationFrame(() => requestAnimationFrame(onReady));
       }}
     >
       <Studio />

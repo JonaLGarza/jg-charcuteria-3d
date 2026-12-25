@@ -12,6 +12,7 @@ Built with React 19, TypeScript, Three.js and React Three Fiber. In Spanish and 
 - **Ingredients find their own place.** [`layoutBoard`](src/lib/layout.ts) treats each one as a circle that repels its neighbours and stays on the board. It is deterministic, and the tests check **every possible combination** on all three board sizes.
 - **Scroll drives the scene, springs finish it.** Scroll sets where each piece should be; a damped spring with a bounce takes it there ([`src/scene/Board.tsx`](src/scene/Board.tsx)). Scrolling back up plays it in reverse.
 - **It only draws when something moves.** The canvas renders on demand and stops once the board is at rest.
+- **The 3D waits for you.** The opening screen is a picture of the scene's exact first frame; Three.js loads on the first move, touch or scroll and takes over in place. Lighthouse scores 100 in every category, on mobile and desktop. After changing the models or the opening shot, regenerate the picture with [`scripts/poster.mjs`](scripts/poster.mjs).
 - **Modern CSS for the rest.** Registered colour properties for the section changes, scroll-driven animations for the text, `linear()` spring easing for the buttons, and a view transition for the language switch.
 
 ## Accessibility and resilience
@@ -26,8 +27,9 @@ Built with React 19, TypeScript, Three.js and React Three Fiber. In Spanish and 
 | Part | Size |
 | --- | --- |
 | Page (React, UI, text) | 75 KB |
-| 3D scene, loaded separately | 254 KB |
-| CSS | 6 KB |
+| 3D scene, loaded on the first interaction | 254 KB |
+| CSS | 7 KB |
+| Opening picture | 66 KB |
 
 ## Run it
 

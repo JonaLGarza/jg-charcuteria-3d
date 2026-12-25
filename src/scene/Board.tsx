@@ -28,8 +28,10 @@ interface Actor {
   scale: number;
   scaleVel: number;
   slot: Slot;
-  bornAt: number;
 }
+
+/** Idle bobbing. `phase` keeps the pieces out of step. */
+const float = (time: number, phase: number) => Math.sin(time * 1.1 + phase * 2) * 0.1;
 
 /** Where each piece floats in the opening shot, placed by hand so none hides another. */
 const AIR: Record<IngredientId, [number, number, number]> = {
@@ -38,6 +40,19 @@ const AIR: Record<IngredientId, [number, number, number]> = {
   gouda: [-2.4, 1.0, 0.5], aceitunas: [0, 1.1, 0.7], salami: [2.3, 1.3, 0.6], almendras: [-0.9, 5.2, -0.6], miel: [4.2, 1.4, 0],
 };
 
+/** Development only: holds the opening pose, for `scripts/poster.mjs`. */
+const HOLD_POSE = import.meta.env.DEV && new URLSearchParams(location.search).has("poster");
+
+const models = new Map<IngredientId, THREE.Group>();
+
+/** Models the food one ingredient at a time, handing the main thread back in between so scrolling stays smooth. */
+export async function prepare() {
+  for (const { id } of INGREDIENTS) {
+    if (!models.has(id)) models.set(id, buildIngredient(id));
+    await new Promise((next) => setTimeout(next));
+  }
+}
+
 function createActors(): Actor[] {
   return INGREDIENTS.map((item, i) => {
     const peers = INGREDIENTS.filter((o) => o.category === item.category);
@@ -45,10 +60,12 @@ function createActors(): Actor[] {
     return {
       id: item.id, category: item.category, turn: item.turn, air,
       order: peers.findIndex((p) => p.id === item.id) / (peers.length - 1),
-      group: buildIngredient(item.id),
+      group: models.get(item.id) ?? buildIngredient(item.id),
       tilt: new THREE.Euler(0.5 + Math.sin(i * 1.7) * 0.2, i * 1.3, Math.cos(i * 2.3) * 0.28),
-      pos: air.clone(), vel: new THREE.Vector3(), scale: 0, scaleVel: 0,
-      slot: { x: 0, z: 0 }, bornAt: 0.1 + i * 0.05,
+      // Starts exactly where the poster image shows it, so the swap is invisible.
+      pos: air.clone().setY(air.y + float(0, air.x)), vel: new THREE.Vector3(), scaleVel: 0,
+      scale: useStore.getState().picks.includes(item.id) ? 1 : 0,
+      slot: { x: 0, z: 0 },
     };
   });
 }
@@ -83,7 +100,7 @@ export function Board({ reduced }: { reduced: boolean }) {
 
   useFrame(({ camera, size: screen }, delta) => {
     const dt = Math.min(delta, 1 / 20);
-    clock.current += dt;
+    if (!HOLD_POSE) clock.current += dt;
     const time = clock.current;
     const { picks: current, highlighted } = useStore.getState();
     const p = reduced ? Math.max(motion.progress, 4) : motion.progress;
@@ -105,13 +122,12 @@ export function Board({ reduced }: { reduced: boolean }) {
         a.air.z + (a.slot.z - a.air.z) * over,
       );
       if (!reduced && land < 1) {
-        target.y += Math.sin(time * 1.1 + a.air.x * 2) * 0.1 * (1 - land);
+        target.y += float(time, a.air.x) * (1 - land);
         moving ||= picked;
       }
       if (highlighted === a.id && picked) target.y += 0.45;
       if (!picked) target.y += 2.6;
-      const wanted = picked && (reduced || time > a.bornAt) ? 1 : 0;
-      if (wanted === 0 && picked) moving = true;
+      const wanted = picked ? 1 : 0;
 
       if (reduced) {
         a.pos.copy(target);
@@ -170,13 +186,15 @@ export function Board({ reduced }: { reduced: boolean }) {
 
     const aspect = screen.width / screen.height;
     const isWide = screen.width >= 900;
-    // Pull back until the board fits the space the text leaves free.
     v.fit = ease(v.fit, 0.25 + 0.75 * (SIZES[useStore.getState().size].w / SIZES.m.w));
-    const dist = v.dist * v.fit * Math.max(1, (isWide ? 1.7 : 1.02) / aspect);
+    const dist = v.dist * v.fit;
     const flat = Math.cos(v.pitch) * dist;
     camera.position.set(Math.sin(v.yaw) * flat, v.y + Math.sin(v.pitch) * dist, Math.cos(v.yaw) * flat);
     camera.lookAt(0, v.y, 0);
     const [ox, oy] = isWide ? v.wide : v.tall;
+    // Shrink the picture to the space the text leaves free. Zooming, unlike moving back, keeps the
+    // perspective identical on every screen, which is what lets one poster image match them all.
+    camera.zoom = Math.min(1, aspect / (isWide ? 1.7 : 1.02));
     (camera as THREE.PerspectiveCamera).setViewOffset(screen.width, screen.height, -ox * screen.width, -oy * screen.height, screen.width, screen.height);
 
     if (moving) invalidate();
