@@ -8,6 +8,9 @@ const goTo = (page: Page, stage: string) =>
     scrollTo(0, el.offsetTop + (el.offsetHeight - innerHeight) / 2);
   }, stage);
 
+/** Software rendering cost grows with every pixel, so 3D tests use the smallest screen that keeps each layout. */
+const shrink = (page: Page) => page.setViewportSize((page.viewportSize()?.width ?? 0) >= 900 ? { width: 920, height: 480 } : { width: 340, height: 560 });
+
 const ready = (page: Page) => expect(page.locator(".scene")).toHaveAttribute("data-state", "ready", { timeout: 40_000 });
 
 /** Skips the 3D scene, so tests about the page itself stay fast without a GPU. */
@@ -28,6 +31,8 @@ test.describe("builder", () => {
   test.beforeEach(({ page }) => page.emulateMedia({ reducedMotion: "reduce" }));
 
   test("changing an ingredient updates the 3D board, the count and the address", async ({ page }) => {
+    test.slow();
+    await shrink(page);
     await page.goto("");
     await ready(page);
     await goTo(page, "build");
@@ -43,6 +48,8 @@ test.describe("builder", () => {
   });
 
   test("dragging turns the board", async ({ page }) => {
+    test.slow();
+    await shrink(page);
     await page.goto("");
     await ready(page);
     await goTo(page, "build");
@@ -88,8 +95,8 @@ test.describe("builder", () => {
 });
 
 test("the page takes the colour of each section and fits the screen", async ({ page }) => {
+  await without3D(page);
   await page.goto("");
-  await ready(page);
   for (const stage of ["meat", "cheese", "extra", "build"]) {
     await goTo(page, stage);
     await expect(page.locator("html")).toHaveAttribute("data-stage", stage);

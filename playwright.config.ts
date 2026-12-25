@@ -4,7 +4,8 @@ import { defineConfig, devices } from "@playwright/test";
 export default defineConfig({
   testDir: "e2e",
   fullyParallel: true,
-  workers: 2,
+  // One at a time in CI: software WebGL already uses every core.
+  workers: process.env.CI ? 1 : 2,
   timeout: 45_000,
   expect: { timeout: 15_000 },
   forbidOnly: !!process.env.CI,
