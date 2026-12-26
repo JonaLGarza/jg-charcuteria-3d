@@ -1,9 +1,9 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { COPY, listNames } from "../copy";
-import { CATEGORIES, getIngredient, INGREDIENTS, SIZES, type IngredientId, type SizeId } from "../lib/ingredients";
+import { allergensIn, CATEGORIES, getIngredient, INGREDIENTS, SIZES, type IngredientId, type SizeId } from "../lib/ingredients";
 import { composePhoto, savePhoto } from "../lib/photo";
 import { motion, shareUrl, useStore } from "../store";
-import { OrderDialog } from "./OrderDialog";
+import { openOrder } from "./OrderDialog";
 import { Turntable } from "./Turntable";
 
 export function Builder() {
@@ -12,7 +12,6 @@ export function Builder() {
   const t = copy.builder;
   const [copied, setCopied] = useState<"idle" | "done" | "failed">("idle");
   const [photo, setPhoto] = useState<"idle" | "busy" | "failed">("idle");
-  const order = useRef<HTMLDialogElement>(null);
   const { max } = SIZES[size];
   const names = (ids: readonly IngredientId[]) => listNames(ids.map((id) => getIngredient(id)[lang]), lang);
 
@@ -36,12 +35,6 @@ export function Builder() {
     }
   };
 
-  const openOrder = () => {
-    order.current?.showModal();
-    // Start at the heading: focusing the first field would pop up a phone's keyboard over the summary.
-    order.current?.querySelector("h2")?.focus();
-  };
-
   const takePhoto = async () => {
     const { scene } = motion;
     if (!scene) return;
@@ -53,6 +46,8 @@ export function Builder() {
       setPhoto("failed");
     }
   };
+
+  const allergens = allergensIn(picks);
 
   const message =
     photo === "failed" ? t.photoFailed :
@@ -97,6 +92,7 @@ export function Builder() {
         <p className="status" role="status" data-alert={notice ? "" : undefined}>
           {message}
         </p>
+        {allergens.length > 0 && <p className="allergens">{t.contains(listNames(allergens.map((a) => t.allergens[a]), lang))}</p>}
 
         <div className="actions">
           <button type="button" className="primary" onClick={openOrder} disabled={picks.length === 0}>
@@ -124,7 +120,6 @@ export function Builder() {
           </label>
         )}
       </div>
-      <OrderDialog ref={order} />
     </section>
   );
 }

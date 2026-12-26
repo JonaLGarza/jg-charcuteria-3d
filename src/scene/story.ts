@@ -1,7 +1,7 @@
 import type { Category } from "../lib/ingredients";
 
 /** Section order on the page. `motion.progress` counts in these. */
-export const STAGES = ["hero", "meat", "cheese", "extra", "build"] as const;
+export const STAGES = ["hero", "meat", "cheese", "extra", "ideas", "build"] as const;
 export type Stage = (typeof STAGES)[number];
 
 export const clamp01 = (n: number) => Math.min(1, Math.max(0, n));
@@ -25,6 +25,7 @@ const SHOTS: readonly Shot[] = [
   { dist: 15.4, pitch: 0.66, yaw: 0.35, y: 0.2, wide: [0.22, 0], tall: [0, -0.2] },
   { dist: 15.4, pitch: 0.6, yaw: -0.4, y: 0.2, wide: [-0.22, 0], tall: [0, -0.2] },
   { dist: 15.4, pitch: 0.8, yaw: 0.25, y: 0.1, wide: [0.22, 0], tall: [0, -0.2] },
+  { dist: 17, pitch: 1.12, yaw: -0.3, y: 0, wide: [-0.22, 0], tall: [0, -0.24] },
   { dist: 18.6, pitch: 0.92, yaw: 0, y: 0, wide: [-0.225, 0], tall: [0, -0.262] },
 ];
 

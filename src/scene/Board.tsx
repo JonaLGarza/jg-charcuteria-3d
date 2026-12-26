@@ -6,10 +6,12 @@ import { layoutBoard, type Slot } from "../lib/layout";
 import { motion, useStore } from "../store";
 import { buildBoard, buildIngredient } from "./food";
 import { photograph } from "./photo";
-import { clamp01, landing, shotAt, smooth } from "./story";
+import { clamp01, landing, shotAt, smooth, STAGES } from "./story";
 
 /** Half the handle's length: turns the board around its visual centre. */
 const HANDLE_OFFSET = 0.5;
+
+const BUILD = STAGES.indexOf("build");
 
 /** Height of the page header, in pixels. */
 const HEADER = 78;
@@ -95,6 +97,10 @@ export function Board({ reduced }: { reduced: boolean }) {
   const boardRef = useRef<THREE.Group>(null);
   const invalidate = useThree((s) => s.invalidate);
   const turntable = useRef<THREE.Group>(null);
+  const table = useRef<THREE.Group>(null);
+  /** The board gives a little when food lands on it: tilt and dip, each with its speed. */
+  const rock = useRef({ x: 0, z: 0, y: 0, vx: 0, vz: 0, vy: 0 });
+  const lean = useRef({ x: 0, y: 0 });
   const actors = useMemo(createActors, []);
   const wood = useMemo(() => buildBoard(SIZES[size].w, SIZES[size].d), [size]);
   const clock = useRef(0);
@@ -228,6 +234,14 @@ export function Board({ reduced }: { reduced: boolean }) {
         // Solid board: bounce instead of sinking in.
         if (a.pos.y < 0) {
           a.pos.y = 0;
+          if (a.vel.y < -1.5) {
+            const hit = Math.min(9, -a.vel.y) * 0.012;
+            const cos = Math.cos(motion.yaw);
+            const sin = Math.sin(motion.yaw);
+            rock.current.vx += (a.pos.z * cos - a.pos.x * sin) * hit;
+            rock.current.vz -= (a.pos.x * cos + a.pos.z * sin) * hit;
+            rock.current.vy -= hit * 4;
+          }
           a.vel.y *= -0.3;
         }
         if (a.vel.lengthSq() > 1e-5 || a.pos.distanceToSquared(target) > 1e-6 || Math.abs(wanted - a.scale) > 1e-3) moving = true;
@@ -251,11 +265,26 @@ export function Board({ reduced }: { reduced: boolean }) {
       moving = true;
     }
     // Outside the builder, the board unwinds to face the camera again.
-    if (motion.progress < 3.9 && Math.abs(motion.yaw) > 1e-3) {
+    if (motion.progress < BUILD - 0.1 && Math.abs(motion.yaw) > 1e-3) {
       motion.yaw = Math.atan2(Math.sin(motion.yaw), Math.cos(motion.yaw)) * Math.exp(-5 * dt);
       moving = true;
     }
     if (turntable.current) turntable.current.rotation.y = motion.yaw;
+
+    const r = rock.current;
+    for (let left = dt; left > 0; left -= STEP) {
+      const h = Math.min(STEP, left);
+      const drag = Math.exp(-7 * h);
+      for (const [at, speed] of [["x", "vx"], ["z", "vz"], ["y", "vy"]] as const) {
+        r[speed] = (r[speed] - r[at] * 210 * h) * drag;
+        r[at] += r[speed] * h;
+      }
+    }
+    if (Math.abs(r.vx) + Math.abs(r.vz) + Math.abs(r.vy) > 1e-3) moving = true;
+    if (table.current) {
+      table.current.rotation.set(r.x, 0, r.z);
+      table.current.position.y = r.y;
+    }
 
     const goal = shotAt(motion.progress);
     const v = view.current;
@@ -276,8 +305,16 @@ export function Board({ reduced }: { reduced: boolean }) {
     const isWide = screen.width >= 900;
     v.fit = ease(v.fit, 0.25 + 0.75 * (SIZES[useStore.getState().size].w / SIZES.m.w));
     const dist = v.dist * v.fit;
-    const flat = Math.cos(v.pitch) * dist;
-    camera.position.set(Math.sin(v.yaw) * flat, v.y + Math.sin(v.pitch) * dist, Math.cos(v.yaw) * flat);
+    // In the builder the camera holds still, so food stays under the pointer.
+    const curious = reduced || motion.progress > BUILD - 0.4 ? 0 : 1;
+    const l = lean.current;
+    l.x += (motion.look.x * curious - l.x) * (1 - Math.exp(-3 * dt));
+    l.y += (motion.look.y * curious - l.y) * (1 - Math.exp(-3 * dt));
+    if (Math.abs(motion.look.x * curious - l.x) + Math.abs(motion.look.y * curious - l.y) > 2e-3) moving = true;
+    const yaw = v.yaw - l.x * 0.12;
+    const pitch = v.pitch + l.y * 0.05;
+    const flat = Math.cos(pitch) * dist;
+    camera.position.set(Math.sin(yaw) * flat, v.y + Math.sin(pitch) * dist, Math.cos(yaw) * flat);
     camera.lookAt(0, v.y, 0);
     const [ox, oy] = isWide ? v.wide : v.tall;
     // Shrink the picture to the space the text leaves free. Zooming, unlike moving back, keeps the
@@ -302,6 +339,7 @@ export function Board({ reduced }: { reduced: boolean }) {
   });
 
   return (
+    <group ref={table}>
     <group ref={turntable}>
       <group ref={boardRef} position-x={-HANDLE_OFFSET}>
         <primitive object={wood} />
@@ -309,6 +347,7 @@ export function Board({ reduced }: { reduced: boolean }) {
           <primitive key={a.id} object={a.group} />
         ))}
       </group>
+    </group>
     </group>
   );
 }

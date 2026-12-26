@@ -1,6 +1,9 @@
 import { Component, lazy, Suspense, useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
 import { flushSync } from "react-dom";
+import { After } from "./components/After";
 import { Builder } from "./components/Builder";
+import { Ideas } from "./components/Ideas";
+import { openOrder, OrderDialog } from "./components/OrderDialog";
 import { COPY, listNames, type Lang } from "./copy";
 import { CATEGORIES, getIngredient } from "./lib/ingredients";
 import { STAGES } from "./scene/story";
@@ -76,6 +79,7 @@ class SceneBoundary extends Component<{ children: ReactNode; onFail: () => void 
 function useScrollStory() {
   useEffect(() => {
     const sections = [...document.querySelectorAll<HTMLElement>(".stage")];
+    const pages = [...document.querySelectorAll<HTMLElement>(".page")];
     const read = () => {
       const middle = innerHeight / 2;
       let progress = STAGES.length;
@@ -87,13 +91,22 @@ function useScrollStory() {
         }
       }
       motion.progress = progress;
-      document.documentElement.dataset.stage = STAGES[Math.min(STAGES.length - 1, Math.floor(progress))];
+      const page = pages.findLast((el) => el.getBoundingClientRect().top <= middle);
+      document.documentElement.dataset.stage = page?.dataset.stage ?? STAGES[Math.min(STAGES.length - 1, Math.floor(progress))];
+      motion.wake();
+    };
+    const look = (e: PointerEvent) => {
+      if (e.pointerType !== "mouse") return;
+      motion.look.x = (e.clientX / innerWidth) * 2 - 1;
+      motion.look.y = (e.clientY / innerHeight) * 2 - 1;
       motion.wake();
     };
     read();
+    addEventListener("pointermove", look, { passive: true });
     addEventListener("scroll", read, { passive: true });
     addEventListener("resize", read);
     return () => {
+      removeEventListener("pointermove", look);
       removeEventListener("scroll", read);
       removeEventListener("resize", read);
     };
@@ -144,7 +157,13 @@ export default function App() {
       <a className="skip" href="#contenido">{t.skip}</a>
       <header>
         <a className="brand" href="#inicio">JG Charcutería</a>
+        <nav aria-label={t.nav.label}>
+          <a href="#ideas">{t.nav.ideas}</a>
+          <a href="#armar">{t.nav.build}</a>
+          <a href="#preguntas">{t.nav.faq}</a>
+        </nav>
         <LangSwitch />
+        <button type="button" className="primary order-now" onClick={openOrder}>{t.nav.order}</button>
       </header>
 
       {posterFits && !reduced && <div className="poster" data-hidden={scene === "ready" || undefined} aria-hidden />}
@@ -174,7 +193,10 @@ export default function App() {
           <div className="text">
             <h1 id="hero-title">{t.hero.heading}</h1>
             <p>{t.hero.body}</p>
-            <a className="primary" href="#armar">{t.build}</a>
+            <div className="actions">
+              <a className="primary" href="#armar">{t.build}</a>
+              <a className="secondary" href="#ideas">{t.hero.ideas}</a>
+            </div>
             {scene === "failed" && <p className="note">{t.noWebgl}</p>}
           </div>
         </section>
@@ -197,11 +219,11 @@ export default function App() {
           </section>
         ))}
 
+        <Ideas />
         <Builder />
+        <After />
       </main>
-      <footer>
-        <p>{t.footer}</p>
-      </footer>
+      <OrderDialog />
     </>
   );
 }

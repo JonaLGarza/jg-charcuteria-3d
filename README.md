@@ -1,6 +1,6 @@
 # JG Charcutería 3D
 
-An interactive 3D charcuterie board. Scroll and the food falls into place; at the end, the board is yours to rebuild, turn and share.
+The site of a charcuterie shop, built around a 3D board. Scroll and the food falls into place, start from a ready-made idea or build your own, and order it on WhatsApp.
 
 Built with React 19, TypeScript, Three.js and React Three Fiber. In Spanish and English (`?lang=en`).
 
@@ -12,6 +12,8 @@ Built with React 19, TypeScript, Three.js and React Three Fiber. In Spanish and 
 - **Ingredients find their own place.** [`layoutBoard`](src/lib/layout.ts) treats each one as a circle that repels its neighbours and stays on the board. It is deterministic, and the tests check **every possible combination** on all three board sizes.
 - **You can touch the food.** Drag a piece and the others make room while it is still in the air; tap it to name it, move it or remove it. Dragging the board turns it, and on phones swiping over the food still scrolls the page ([`src/components/Turntable.tsx`](src/components/Turntable.tsx)).
 - **It ends somewhere.** Order the board on WhatsApp with everything written out, save a photo rendered at full size, or share a link that restores every piece in its place.
+- **The board has weight.** Each piece tilts and dips it as it lands, depending on where it falls and how fast. The camera leans a little towards the pointer until you start building.
+- **It answers what customers ask.** Ideas swap the food in one click, the builder names common allergens as you choose, and the page explains price, sizes and how ordering works.
 - **Scroll drives the scene, springs finish it.** Scroll sets where each piece should be; a damped spring with a bounce takes it there ([`src/scene/Board.tsx`](src/scene/Board.tsx)). Scrolling back up plays it in reverse.
 - **It only draws when something moves.** The canvas renders on demand and stops once the board is at rest.
 - **The 3D waits for you.** The opening screen is a picture of the scene's exact first frame; Three.js loads on the first move, touch or scroll and takes over in place. Lighthouse scores 100 in every category, on mobile and desktop. After changing the models or the opening shot, regenerate the picture with [`scripts/poster.mjs`](scripts/poster.mjs).
@@ -28,10 +30,10 @@ Built with React 19, TypeScript, Three.js and React Three Fiber. In Spanish and 
 
 | Part | Size |
 | --- | --- |
-| Page (React, UI, text) | 75 KB |
-| 3D scene, loaded on the first interaction | 254 KB |
-| CSS | 7 KB |
-| Opening picture | 66 KB |
+| Page (React, UI, text) | 81 KB |
+| 3D scene, loaded on the first interaction | 255 KB |
+| CSS | 8 KB |
+| Opening picture | 64 KB |
 
 ## Run it
 
@@ -42,7 +44,7 @@ yarn dev
 
 | Command | What it does |
 | --- | --- |
-| `yarn test` | Layout and share-link tests |
+| `yarn test` | Layout, share-link, order and idea tests |
 | `yarn build && yarn test:e2e` | Playwright tests on desktop and mobile |
 | `yarn lint` | ESLint |
 

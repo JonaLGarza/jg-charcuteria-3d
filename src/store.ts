@@ -21,6 +21,7 @@ interface State {
   setSize(size: SizeId): void;
   toggle(id: IngredientId): void;
   surprise(): void;
+  load(board: { size: SizeId; picks: readonly IngredientId[] }): void;
   highlight(id: IngredientId | null): void;
   select(id: IngredientId | null): void;
   place(id: IngredientId, spot: Slot): void;
@@ -51,6 +52,7 @@ export const useStore = create<State>((set, get) => ({
     if (picks.length >= SIZES[size].max) return set({ notice: { kind: "full" } });
     set({ picks: [...picks, id], notice: null });
   },
+  load: ({ size, picks }) => set({ size, picks: [...picks], spots: {}, selected: null, notice: null }),
   /** A random board that always has at least one of each category. */
   surprise: () => {
     const { max } = SIZES[get().size];
@@ -93,6 +95,8 @@ export interface SceneApi {
 export const motion = {
   /** Scroll position in sections: 2.5 is the middle of the third one. */
   progress: 0,
+  /** Pointer position from the centre of the window, -1..1. The camera leans towards it a little. */
+  look: { x: 0, y: 0 },
   /** Turn of the board added by the visitor, and its leftover speed. */
   yaw: 0,
   spin: 0,

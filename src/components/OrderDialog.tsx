@@ -1,4 +1,4 @@
-import { useState, type RefObject } from "react";
+import { useState } from "react";
 import { COPY, listNames } from "../copy";
 import { getIngredient } from "../lib/ingredients";
 import { orderUrl } from "../lib/order";
@@ -7,7 +7,18 @@ import { shareUrl, useStore } from "../store";
 /** Today in the visitor's own time zone, as a date input expects it. */
 const today = () => new Date(Date.now() - new Date().getTimezoneOffset() * 60_000).toISOString().slice(0, 10);
 
-export function OrderDialog({ ref }: { ref: RefObject<HTMLDialogElement | null> }) {
+let dialog: HTMLDialogElement | null = null;
+
+/** Opens the order form from anywhere on the page. */
+export function openOrder() {
+  // With nothing on the board there is nothing to order yet.
+  if (useStore.getState().picks.length === 0) return document.getElementById("armar")?.scrollIntoView();
+  dialog?.showModal();
+  // Start at the heading: focusing the first field would pop up a phone's keyboard over the summary.
+  dialog?.querySelector("h2")?.focus();
+}
+
+export function OrderDialog() {
   const lang = useStore((s) => s.lang);
   const size = useStore((s) => s.size);
   const picks = useStore((s) => s.picks);
@@ -16,11 +27,11 @@ export function OrderDialog({ ref }: { ref: RefObject<HTMLDialogElement | null> 
   const [date, setDate] = useState("");
   const [note, setNote] = useState("");
   const t = COPY[lang];
-  const close = () => ref.current?.close();
+  const close = () => dialog?.close();
 
   return (
     // A click on the backdrop lands on the dialog element itself.
-    <dialog ref={ref} className="order" aria-labelledby="order-title" onClick={(e) => e.target === e.currentTarget && close()}>
+    <dialog ref={(el) => { dialog = el; }} className="order" aria-labelledby="order-title" onClick={(e) => e.target === e.currentTarget && close()}>
       <form method="dialog">
         <h2 id="order-title" tabIndex={-1}>{t.order.heading}</h2>
         <p>

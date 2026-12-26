@@ -31,4 +31,5 @@ export function orderText({ lang, size, picks, link, people, date, note }: Order
   return [t.order.greeting, ...rows.filter(([, value]) => value).map(([label, value]) => `• ${label}: ${value}`), link].join("\n");
 }
 
-export const orderUrl = (order: Order) => `https://wa.me/${SHOP}?text=${encodeURIComponent(orderText(order))}`;
+export const chatUrl = (text: string) => `https://wa.me/${SHOP}?text=${encodeURIComponent(text)}`;
+export const orderUrl = (order: Order) => chatUrl(orderText(order));

@@ -5,8 +5,10 @@ import { expect, test, type Page } from "@playwright/test";
 const goTo = (page: Page, stage: string) =>
   page.evaluate((s) => {
     document.documentElement.style.scrollBehavior = "auto";
-    const el = document.querySelector<HTMLElement>(`.stage[data-stage="${s}"]`)!;
-    scrollTo(0, el.offsetTop + (el.offsetHeight - innerHeight) / 2);
+    // Where the "build" links land.
+    if (s === "build") return document.getElementById("armar")!.scrollIntoView();
+    const el = document.querySelector<HTMLElement>(`:is(.stage, .page)[data-stage="${s}"]`)!;
+    scrollTo(0, el.classList.contains("page") ? el.offsetTop - innerHeight / 4 : el.offsetTop + (el.offsetHeight - innerHeight) / 2);
   }, stage);
 
 /** Software rendering cost grows with every pixel, so 3D tests use the smallest screen that keeps each layout. */
@@ -78,7 +80,7 @@ test.describe("builder", () => {
     for (let y = Math.max(box.y, 0) + 80; y < Math.min(box.y + box.height, page.viewportSize()!.height); y += 26)
       for (let x = Math.max(box.x, 0) + 10; x < box.x + box.width; x += 30) {
         await page.mouse.move(x, y);
-        if ((await page.locator(".tag").textContent()) === name) return { x, y };
+        if ((await page.locator(".tag strong").textContent({ timeout: 200 }).catch(() => null)) === name) return { x, y };
       }
     throw new Error(`${name} is not on the board`);
   };
@@ -126,7 +128,7 @@ test.describe("builder", () => {
   test("ordering opens WhatsApp with the board written out", async ({ page }) => {
     await without3D(page);
     await page.goto("?board=s.brie.uvas");
-    await page.getByRole("button", { name: "Pedir por WhatsApp" }).click();
+    await page.locator("#armar").getByRole("button", { name: "Pedir por WhatsApp" }).click();
     const dialog = page.getByRole("dialog", { name: "Pide tu tabla" });
     await dialog.getByLabel("Personas").fill("8");
     await dialog.getByLabel("Fecha").fill("2027-01-31");
@@ -184,7 +186,7 @@ test("the 3D code waits for the first move, then replaces the poster", async ({ 
 test("the page takes the colour of each section and fits the screen", async ({ page }) => {
   await without3D(page);
   await page.goto("");
-  for (const stage of ["meat", "cheese", "extra", "build"]) {
+  for (const stage of ["meat", "cheese", "extra", "ideas", "build", "steps", "faq", "closing"]) {
     await goTo(page, stage);
     await expect(page.locator("html")).toHaveAttribute("data-stage", stage);
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
@@ -212,11 +214,40 @@ test("no accessibility violations in any section", async ({ page }) => {
   await without3D(page);
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("");
-  for (const stage of ["hero", "meat", "cheese", "extra", "build"]) {
+  for (const stage of ["hero", "meat", "cheese", "extra", "ideas", "build", "steps", "faq", "closing"]) {
     await goTo(page, stage);
     await expect(page.locator("html")).toHaveAttribute("data-stage", stage);
     await page.waitForTimeout(100);
-    const { violations } = await new AxeBuilder({ page }).include(`.stage[data-stage="${stage}"]`).include("header").analyze();
+    const { violations } = await new AxeBuilder({ page }).include(`:is(.stage, .page)[data-stage="${stage}"]`).include("header").analyze();
     expect(violations.map((v) => `${stage}: ${v.id} ${v.nodes.map((n) => n.target).join(" ")}`)).toEqual([]);
   }
+});
+
+test("an idea fills the board, warns about allergens and stops being that idea once changed", async ({ page }) => {
+  await without3D(page);
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("");
+  await expect(page.getByRole("button", { name: "La clásica" })).toHaveAttribute("aria-pressed", "true");
+  await page.getByRole("button", { name: "Sin carne" }).click();
+  await expect(page.getByText("Los cuatro quesos")).toBeVisible();
+  await expect(page).toHaveURL(/board=m\.brie/);
+  await expect(page.getByRole("checkbox", { name: "Salami" })).not.toBeChecked();
+  await expect(page.getByText("Lleva lácteos, gluten y frutos secos.")).toBeVisible();
+  await page.getByRole("checkbox", { name: "Galletas" }).click();
+  await expect(page.getByText("Lleva lácteos y frutos secos.")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Sin carne" })).toHaveAttribute("aria-pressed", "false");
+});
+
+test("ordering is one tap away from the header, unless the board is empty", async ({ page }) => {
+  await without3D(page);
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("?board=s.brie");
+  await page.getByRole("button", { name: "Pedir", exact: true }).click();
+  await expect(page.getByRole("dialog")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await page.locator("#armar").getByRole("checkbox", { name: "Brie" }).click();
+  await page.evaluate(() => scrollTo(0, 0));
+  await page.getByRole("button", { name: "Pedir", exact: true }).click();
+  await expect(page.getByRole("dialog")).toBeHidden();
+  await expect(page.locator("html")).toHaveAttribute("data-stage", "build");
 });

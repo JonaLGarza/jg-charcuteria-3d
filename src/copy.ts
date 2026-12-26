@@ -1,20 +1,60 @@
-import type { Category, SizeId } from "./lib/ingredients";
+import type { Allergen, Category, IngredientId, SizeId } from "./lib/ingredients";
+import type { Preset } from "./lib/presets";
 
 export type Lang = "es" | "en";
 
 const es = {
   title: "JG Charcutería: arma tu tabla en 3D",
-  description: "Tabla de charcutería interactiva en 3D. Elige carnes, quesos y acompañantes y mira cómo se acomodan solos.",
+  description: "Elige carnes, quesos y antojos, mira tu tabla de charcutería en 3D y pídela por WhatsApp.",
   skip: "Saltar al contenido",
   langLabel: "Idioma",
   build: "Armar mi tabla",
-  hero: { heading: "Arma tu tabla", body: "Carnes, quesos y antojos que caen en su lugar mientras bajas. Al final, la tabla es tuya para cambiarla." },
+  hero: { heading: "Arma tu tabla", body: "Elige carnes, quesos y antojos, mira cómo queda y pídela por WhatsApp.", ideas: "Ver ideas" },
+  nav: { label: "Principal", ideas: "Ideas", build: "Armar", faq: "Preguntas", order: "Pedir" },
   stages: {
     meat: { heading: "Primero, las carnes", body: "Son las que más espacio piden, así que van antes que nada: en abanico, en rosetas o apiladas." },
     cheese: { heading: "Luego, los quesos", body: "Cremosos, curados o de hebra, se reparten para que cada orilla de la tabla tenga el suyo." },
     extra: { heading: "Al final, los antojos", body: "Lo dulce, lo salado y lo que truena llenan los huecos que quedaron." },
   } satisfies Record<Category, { heading: string; body: string }>,
+  ideas: {
+    heading: "Empieza con una idea",
+    use: "Cambiarla a mi gusto",
+    presets: {
+      clasica: { name: "La clásica", body: "Tres carnes, tres quesos y algo de todo. Con esta nadie se queda sin su favorito." },
+      mexicana: { name: "A la mexicana", body: "Chorizo y queso Oaxaca al frente, con almendra, aceituna y un hilo de miel." },
+      dulce: { name: "Dulce y salada", body: "Jamón serrano con higo, Brie con miel y Manchego con uva." },
+      sinCarne: { name: "Sin carne", body: "Los cuatro quesos y los seis antojos. No le falta nada." },
+      chiquita: { name: "La chiquita", body: "Seis ingredientes bien elegidos para una mesa chica." },
+    } satisfies Record<Preset["id"], { name: string; body: string }>,
+  },
+  /** One line per ingredient: what it is like and what to eat it with. */
+  tastes: {
+    salami: "Curado y especiado, con Gouda", serrano: "Salado y sedoso, con higo", mortadela: "Suave, con pistache", chorizo: "Ahumado, con Manchego",
+    brie: "Cremoso, con miel", manchego: "Firme, con uvas", gouda: "Dulce, con almendras", oaxaca: "De hebra, con chorizo",
+    uvas: "Frescas, limpian el paladar", higos: "Dulces, con jamón serrano", aceitunas: "Saladas, con salami", galletas: "Crujientes, con Brie", almendras: "Tostadas, con Gouda", miel: "Un hilo sobre el Brie",
+  } satisfies Record<IngredientId, string>,
+  steps: {
+    heading: "Así se pide",
+    items: [
+      { title: "Arma tu tabla", body: "Escoge el tamaño y los ingredientes, o parte de una idea y cámbiala." },
+      { title: "Mándala por WhatsApp", body: "El mensaje se escribe solo, con tu tabla completa. Agrega la fecha y cuántos van a ser." },
+      { title: "Confirmamos en el chat", body: "Ahí te decimos el precio, la disponibilidad y cómo te llega. No pagas nada en esta página." },
+    ],
+  },
+  faq: {
+    heading: "Antes de pedir",
+    items: [
+      { q: "¿Cuánto cuesta?", a: "Depende del tamaño y de lo que lleve. Te damos el precio en el chat, antes de que confirmes." },
+      { q: "¿Y si alguien tiene alergias?", a: "Al armar tu tabla te decimos si lleva lácteos, gluten o frutos secos. Es una guía general: cuéntanos de la alergia en la nota del pedido y lo revisamos contigo antes de preparar nada." },
+      { q: "¿Qué tamaño me conviene?", a: "La chica lleva hasta 6 ingredientes, la mediana hasta 10 y la grande hasta 14. Dinos cuántas personas van a ser y te ayudamos a elegir." },
+      { q: "¿Puedo pedir algo que no está aquí?", a: "Pregúntanos. Escríbelo en la nota del pedido y te decimos si se puede." },
+      { q: "¿Se va a ver igual que en la pantalla?", a: "El 3D es una guía de lo que lleva y cómo se reparte. La de verdad se acomoda a mano, así que cada una sale un poco distinta." },
+    ],
+  },
+  closing: { heading: "¿Se te antojó?", current: (size: string, n: number) => `Tu tabla va así: ${size.toLowerCase()}, ${n === 1 ? "1 ingrediente" : `${n} ingredientes`}.`, chat: "Tengo una pregunta", chatText: "Hola, tengo una pregunta sobre las tablas de JG Charcutería.", alt: "Tabla de madera llena de carnes, quesos y fruta vista desde arriba" },
   builder: {
+    allergens: { milk: "lácteos", gluten: "gluten", nuts: "frutos secos" } satisfies Record<Allergen, string>,
+    contains: (list: string) => `Lleva ${list}. ¿Hay alergias? Dilo al pedir.`,
     heading: "Ahora hazla tuya",
     size: "Tamaño",
     sizes: { s: "Chica", m: "Mediana", l: "Grande" } satisfies Record<SizeId, string>,
@@ -50,22 +90,60 @@ const es = {
   summary: (size: string, names: string) => `Mi tabla de JG Charcutería (${size.toLowerCase()}): ${names}.`,
   board: (names: string) => `Tabla de madera con ${names}.`,
   noWebgl: "Tu navegador no puede mostrar la tabla en 3D, pero todavía puedes elegir y copiar tu selección.",
-  footer: "Todo el 3D de esta página está modelado con código.",
+  footer: { by: "Sitio hecho por", whatsapp: "WhatsApp" },
 };
 
 const en: typeof es = {
   title: "JG Charcutería: build your board in 3D",
-  description: "An interactive 3D charcuterie board. Pick meats, cheeses and extras and watch them find their place.",
+  description: "Pick meats, cheeses and extras, see your charcuterie board in 3D and order it on WhatsApp.",
   skip: "Skip to content",
   langLabel: "Language",
   build: "Build my board",
-  hero: { heading: "Build your board", body: "Meats, cheeses and extras fall into place as you scroll. At the end, the board is yours to change." },
+  hero: { heading: "Build your board", body: "Pick meats, cheeses and extras, see how it looks and order it on WhatsApp.", ideas: "See ideas" },
+  nav: { label: "Main", ideas: "Ideas", build: "Build", faq: "Questions", order: "Order" },
   stages: {
     meat: { heading: "First, the meats", body: "They need the most room, so they go down before anything else: fanned, rolled into rosettes or stacked." },
     cheese: { heading: "Then, the cheeses", body: "Creamy, aged or stringy, they spread out so every side of the board gets its own." },
     extra: { heading: "Last, the extras", body: "Something sweet, something salty and something with crunch fill the gaps that are left." },
   },
+  ideas: {
+    heading: "Start from an idea",
+    use: "Change it to my taste",
+    presets: {
+      clasica: { name: "The classic", body: "Three meats, three cheeses and a bit of everything. Everyone finds a favourite." },
+      mexicana: { name: "Mexican style", body: "Chorizo and Oaxaca cheese up front, with almonds, olives and a drizzle of honey." },
+      dulce: { name: "Sweet and salty", body: "Serrano ham with fig, Brie with honey and Manchego with grapes." },
+      sinCarne: { name: "No meat", body: "All four cheeses and all six extras. Nothing is missing." },
+      chiquita: { name: "The little one", body: "Six well-chosen ingredients for a small table." },
+    },
+  },
+  tastes: {
+    salami: "Cured and spiced, with Gouda", serrano: "Salty and silky, with fig", mortadela: "Mild, with pistachio", chorizo: "Smoky, with Manchego",
+    brie: "Creamy, with honey", manchego: "Firm, with grapes", gouda: "Sweet, with almonds", oaxaca: "Stringy, with chorizo",
+    uvas: "Fresh, they clear the palate", higos: "Sweet, with Serrano ham", aceitunas: "Salty, with salami", galletas: "Crunchy, with Brie", almendras: "Toasted, with Gouda", miel: "A drizzle over the Brie",
+  },
+  steps: {
+    heading: "How to order",
+    items: [
+      { title: "Build your board", body: "Choose the size and the ingredients, or start from an idea and change it." },
+      { title: "Send it on WhatsApp", body: "The message writes itself, with your whole board. Add the date and how many you'll be." },
+      { title: "We confirm in the chat", body: "There we tell you the price, availability and how it gets to you. You pay nothing on this page." },
+    ],
+  },
+  faq: {
+    heading: "Before you order",
+    items: [
+      { q: "How much is it?", a: "It depends on the size and what goes on it. We give you the price in the chat, before you confirm." },
+      { q: "What if someone has allergies?", a: "As you build your board we tell you whether it has dairy, gluten or nuts. It's a general guide: tell us about the allergy in the order note and we'll go over it with you before preparing anything." },
+      { q: "Which size should I get?", a: "Small holds up to 6 ingredients, medium up to 10 and large up to 14. Tell us how many people there will be and we'll help you choose." },
+      { q: "Can I ask for something that isn't here?", a: "Ask us. Write it in the order note and we'll tell you if it's possible." },
+      { q: "Will it look like it does on screen?", a: "The 3D is a guide to what's on it and how it's spread out. The real one is arranged by hand, so each comes out a little different." },
+    ],
+  },
+  closing: { heading: "Hungry yet?", current: (size, n) => `Your board so far: ${size.toLowerCase()}, ${n === 1 ? "1 ingredient" : `${n} ingredients`}.`, chat: "I have a question", chatText: "Hi, I have a question about the JG Charcutería boards.", alt: "Wooden board full of meats, cheeses and fruit seen from above" },
   builder: {
+    allergens: { milk: "dairy", gluten: "gluten", nuts: "nuts" },
+    contains: (list) => `Contains ${list}. Any allergies? Tell us when you order.`,
     heading: "Now make it yours",
     size: "Size",
     sizes: { s: "Small", m: "Medium", l: "Large" },
@@ -101,7 +179,7 @@ const en: typeof es = {
   summary: (size, names) => `My JG Charcutería board (${size.toLowerCase()}): ${names}.`,
   board: (names) => `Wooden board with ${names}.`,
   noWebgl: "Your browser can't show the 3D board, but you can still choose and copy your selection.",
-  footer: "All the 3D on this page is modelled in code.",
+  footer: { by: "Site made by", whatsapp: "WhatsApp" },
 };
 
 export const COPY = { es, en };

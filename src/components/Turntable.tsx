@@ -144,7 +144,12 @@ export function Turntable() {
         onPointerLeave={() => !press.current && highlight(null)}
       />
       <div className="tag" ref={(el) => { motion.tag = el; }} hidden={!tagged}>
-        {tagged && <span>{getIngredient(tagged)[lang]}</span>}
+        {tagged && (
+          <p>
+            <strong>{getIngredient(tagged)[lang]}</strong>
+            <span>{COPY[lang].tastes[tagged]}</span>
+          </p>
+        )}
         {selected && (
           <button type="button" onClick={() => toggle(selected)}>
             {t.remove}

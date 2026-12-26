@@ -28,6 +28,9 @@
 :root[data-stage="meat"] { --bg: #7d1423; --ink: #ffe6de; --button: #ffe6de; --button-ink: #7d1423; }
 :root[data-stage="cheese"] { --bg: #f7cf62; --ink: #43230a; --button: #43230a; --button-ink: #fff3cf; }
 :root[data-stage="extra"] { --bg: #4a5826; --ink: #f7f4d2; --button: #f7f4d2; --button-ink: #3b471c; }
+:root[data-stage="ideas"] { --bg: #42193d; --ink: #fbe3f1; --button: #fbe3f1; --button-ink: #42193d; }
+:root[data-stage="steps"], :root[data-stage="faq"] { --bg: #fff3df; --ink: #43101a; }
+:root[data-stage="closing"] { --bg: #7d1423; --ink: #ffe6de; --button: #ffe6de; --button-ink: #7d1423; }
 :root[data-stage="build"] { --bg: #f9ddd6; --ink: #43101a; }
 
 *, ::before, ::after { box-sizing: border-box; }
@@ -46,6 +49,12 @@ button, label { touch-action: manipulation; }
 header { position: fixed; z-index: 5; inset: 0 0 auto; display: flex; align-items: center; justify-content: space-between; padding: 1rem var(--edge); pointer-events: none; }
 header > * { pointer-events: auto; }
 .brand { font: 400 1.4rem/1 var(--display); color: inherit; text-decoration: none; padding-block: 0.6rem; }
+header nav { display: flex; gap: 1.75rem; margin-left: auto; margin-right: 1.5rem; }
+header nav a { padding-block: 0.6rem; color: inherit; font-weight: 600; text-decoration: none; background: linear-gradient(currentColor, currentColor) 0 calc(100% - 0.4rem) / 0 2px no-repeat; transition: background-size 0.3s ease; }
+header nav a:hover { background-size: 100% 2px; }
+.order-now { min-height: 2.75rem; padding: 0 1.3rem; margin-left: 0.75rem; }
+/* Past the 3D story, text scrolls under the header, so it turns solid. */
+:root:is([data-stage="build"], [data-stage="steps"], [data-stage="faq"], [data-stage="closing"]) header { background: var(--bg); }
 .lang { display: flex; }
 .lang button { min-width: 2.75rem; height: 2.75rem; border: 0; border-radius: 99px; background: none; font-weight: 600; font-size: 0.9375rem; cursor: pointer; }
 .lang button[aria-pressed="true"] { background: var(--button); color: var(--button-ink); }
@@ -65,11 +74,18 @@ header > * { pointer-events: auto; }
 main { position: relative; }
 .stage { position: relative; min-height: 170svh; padding-inline: var(--edge); }
 .stage .text { position: sticky; top: 0; min-height: 100svh; display: flex; flex-direction: column; justify-content: center; align-items: flex-start; gap: 1.4rem; width: min(30rem, 38vw); }
-.stage[data-stage="cheese"] .text { margin-left: auto; }
+.stage:is([data-stage="cheese"], [data-stage="ideas"]) .text { margin-left: auto; }
 .stage h1 { font-size: clamp(3.5rem, 8.2vw, 8rem); line-height: 0.92; letter-spacing: -0.01em; }
 .stage h2 { font-size: clamp(2.6rem, 5vw, 4.75rem); line-height: 0.98; }
 .text > p { font-size: 1.1875rem; max-width: 36ch; }
 .hero { min-height: 140svh; }
+/* Ideas: the names are the interface. */
+.idea-list { display: grid; justify-items: start; gap: 0.1rem; margin: 0; padding: 0; list-style: none; }
+.idea-list button { min-height: 2.75rem; padding: 0.15rem 0; border: 0; background: none; color: inherit; font: 400 clamp(1.75rem, 2.9vw, 2.6rem)/1.1 var(--display); text-align: left; opacity: 0.62; cursor: pointer; transform-origin: left; transition: opacity 0.2s, translate 0.5s var(--squish), scale 0.5s var(--squish); }
+.idea-list button:hover { opacity: 0.85; translate: 0.4rem 0; }
+.idea-list button[aria-pressed="true"] { opacity: 1; translate: 0.9rem 0; scale: 1.06; }
+.idea-list button:active { scale: 1.08 0.9; }
+.text > .idea-body { min-height: 3.1em; }
 .note { font-weight: 600; }
 
 .names { list-style: none; margin: 0; padding: 0; font: 400 1.5rem/1.2 var(--display); }
@@ -78,7 +94,7 @@ main { position: relative; }
 
 .primary, .secondary { display: inline-flex; align-items: center; justify-content: center; min-height: 3.25rem; padding: 0.5rem 1.6rem; border: 0; border-radius: 99px; font-weight: 650; text-decoration: none; cursor: pointer; transition: scale 0.5s var(--squish), background-color 0.2s; }
 .primary { background: var(--button); color: var(--button-ink); }
-.secondary { background: transparent; box-shadow: inset 0 0 0 2px var(--ink); }
+.secondary { background: transparent; color: inherit; box-shadow: inset 0 0 0 2px var(--ink); }
 .primary:disabled { opacity: 0.45; cursor: not-allowed; }
 /* Buttons squash like something soft: wider and shorter while pressed. */
 :is(.primary, .secondary, .round):active:not(:disabled) { scale: 1.05 0.88; transition-duration: 0.08s; }
@@ -90,7 +106,10 @@ main { position: relative; }
 .turntable-drag[data-over] { cursor: pointer; }
 .turntable-drag:active { cursor: grabbing; }
 /* Follows a piece of food; the scene sets its transform. */
-.tag { position: fixed; z-index: 2; top: 0; left: 0; display: flex; align-items: center; gap: 0.6rem; min-height: 2.75rem; padding-inline: 1.1rem; border-radius: 99px; background: var(--ink); color: #ffe9e2; font-weight: 600; white-space: nowrap; pointer-events: none; }
+.tag p { display: grid; line-height: 1.25; padding-block: 0.45rem; }
+.tag p span { font-weight: 400; font-size: 0.9375rem; }
+.allergens { font-size: 0.9375rem; margin-top: -0.7rem; }
+.tag { position: fixed; z-index: 2; top: 0; left: 0; display: flex; align-items: center; gap: 0.6rem; min-height: 2.75rem; padding-inline: 1.1rem; border-radius: 1.5rem; background: var(--ink); color: #ffe9e2; font-weight: 600; white-space: nowrap; pointer-events: none; }
 .tag[hidden], :root:not([data-stage="build"]) .tag { display: none; }
 .tag:has(button) { padding-right: 0.3rem; }
 .tag button { min-height: 2.25rem; padding-inline: 0.9rem; border: 0; border-radius: 99px; background: #ffe9e2; color: #43101a; font-weight: 650; cursor: pointer; pointer-events: auto; }
@@ -138,7 +157,32 @@ legend { padding: 0; margin-bottom: 0.55rem; font-weight: 650; }
 .fallback { display: grid; gap: 0.4rem; }
 .fallback input { width: 100%; padding: 0.7rem 0.9rem; border: 2px solid var(--ink); border-radius: 0.8rem; background: #fff; }
 
-footer { position: relative; padding: 1.5rem var(--edge); font-size: 0.9375rem; }
+/* After the builder: ordinary pages that cover the 3D layer. */
+.page { position: relative; padding: clamp(4.5rem, 11vw, 9rem) var(--edge); background: var(--bg); }
+.page h2 { font-size: clamp(2.6rem, 6vw, 5.5rem); line-height: 0.98; }
+.steps { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 2.5rem clamp(2rem, 6vw, 6rem); }
+.steps ol { display: grid; margin: 0; padding: 0; list-style: none; counter-reset: step; }
+.steps li { counter-increment: step; display: grid; grid-template-columns: clamp(4rem, 9vw, 8rem) 1fr; align-items: start; padding-block: 1.75rem; border-top: 3px solid var(--ink); }
+.steps li::before { content: counter(step); font: 400 clamp(3.5rem, 7vw, 6rem)/0.8 var(--display); color: #b3283a; }
+.steps h3, .faq summary { font: 400 clamp(1.35rem, 2.2vw, 1.8rem)/1.15 var(--display); margin: 0 0 0.5rem; }
+.steps p, .faq p { max-width: 52ch; }
+.faq { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 2.5rem clamp(2rem, 6vw, 6rem); padding-top: 0; }
+#preguntas { scroll-margin-top: 7rem; }
+.faq details { border-top: 3px solid var(--ink); interpolate-size: allow-keywords; }
+.faq summary { display: flex; justify-content: space-between; align-items: center; gap: 1rem; margin: 0; padding-block: 1.25rem; cursor: pointer; list-style: none; }
+.faq summary::-webkit-details-marker { display: none; }
+.faq summary::after { content: ""; flex: none; width: 1.3rem; height: 1.3rem; background: linear-gradient(currentColor, currentColor) center / 100% 4px no-repeat, linear-gradient(currentColor, currentColor) center / 4px 100% no-repeat; transition: rotate 0.5s var(--squish); }
+.faq details[open] summary::after { rotate: 135deg; }
+.faq details::details-content { block-size: 0; overflow: clip; transition: block-size 0.35s ease, content-visibility 0.35s allow-discrete; }
+.faq details[open]::details-content { block-size: auto; }
+.faq details p { padding-bottom: 1.5rem; }
+.closing { display: grid; justify-items: center; text-align: center; gap: 1.5rem; padding-bottom: 0; overflow: clip; }
+.closing h2 { font-size: clamp(3.5rem, 12vw, 11rem); line-height: 0.9; }
+.closing > p { font-size: 1.1875rem; text-wrap: balance; }
+.closing .actions { justify-content: center; }
+.closing img { width: min(64rem, 100%); height: auto; margin-top: 1rem; }
+footer { width: 100%; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.5rem 2rem; padding-block: 1.5rem; font-size: 0.9375rem; }
+footer a { display: inline-block; padding-block: 0.6rem; color: inherit; font-weight: 600; text-underline-offset: 0.25em; }
 
 /* Text drifts in and out with the scroll itself, where the browser can do it off the main thread. */
 @supports (animation-timeline: view()) {
@@ -156,6 +200,16 @@ footer { position: relative; padding: 1.5rem var(--edge); font-size: 0.9375rem; 
 
 /* Tall and narrow: food on top, words below. */
 @media (max-width: 899px) {
+  header { padding-block: 0.6rem; justify-content: flex-start; }
+  header nav { display: none; }
+  .lang { margin-left: auto; }
+  .brand { font-size: clamp(1.05rem, 5vw, 1.4rem); }
+  .order-now { padding-inline: 1rem; margin-left: 0.4rem; }
+  .steps, .faq { grid-template-columns: minmax(0, 1fr); }
+  .stage[data-stage="ideas"] .text { margin-left: 0; gap: 0.6rem; }
+  .stage[data-stage="ideas"] h2 { font-size: clamp(1.9rem, 9vw, 3rem); }
+  .idea-list button { font-size: 1.5rem; }
+  .tag p { white-space: normal; max-width: 11rem; }
   .poster { --unit: min(100lvh, 100vw / 1.02); left: 50%; top: 33lvh; }
   .stage .text { width: auto; justify-content: flex-end; padding-bottom: 2rem; gap: 0.85rem; }
   .stage[data-stage="cheese"] .text { margin-left: 0; }
@@ -164,11 +218,12 @@ footer { position: relative; padding: 1.5rem var(--edge); font-size: 0.9375rem; 
   .text > p { font-size: 1.0625rem; }
   .names { font-size: 1.15rem; display: flex; flex-wrap: wrap; gap: 0 1.1rem; }
 
-  .builder { grid-template-columns: minmax(0, 1fr); grid-template-rows: 45svh auto; gap: 0; }
-  .turntable { position: relative; height: auto; align-self: stretch; }
+  /* The board stays put and the options slide over it, like a sheet. */
+  .builder { display: block; }
+  .turntable { height: 45svh; }
   .turntable-drag { margin-right: calc(var(--edge) * -1); }
   .turntable-controls { bottom: 0; font-size: 0.9375rem; }
-  .panel { align-self: start; padding-block: 0.9rem 0.5rem; gap: 0.7rem; }
+  .panel { position: relative; background: var(--bg); margin-inline: calc(var(--edge) * -1); padding: 0.9rem var(--edge) 1.5rem; gap: 0.7rem; }
   .panel h2 { font-size: 1.9rem; }
   .sizes { margin-top: 0; }
   .sizes legend { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }

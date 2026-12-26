@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { DEFAULT_PICKS, getIngredient, INGREDIENTS, SIZES, type IngredientId, type SizeId } from "./ingredients";
+import { allergensIn, DEFAULT_PICKS, getIngredient, INGREDIENTS, SIZES, type IngredientId, type SizeId } from "./ingredients";
 import { layoutBoard, type Spots } from "./layout";
 import { orderText, orderUrl } from "./order";
+import { matchPreset, PRESETS } from "./presets";
 import { seeded } from "../scene/random";
 import { decodeBoard, encodeBoard } from "./share";
 
@@ -92,5 +93,29 @@ describe("WhatsApp order", () => {
     const url = new URL(orderUrl({ ...order, note: "a&b #1" }));
     expect(url.origin + url.pathname).toBe("https://wa.me/528442467668");
     expect(url.searchParams.get("text")).toBe(orderText({ ...order, note: "a&b #1" }));
+  });
+});
+
+describe("ideas", () => {
+  it("fit on their board, are different and are recognised in any order", () => {
+    for (const p of PRESETS) {
+      expect(new Set(p.picks).size).toBe(p.picks.length);
+      expect(p.picks.length).toBeLessThanOrEqual(SIZES[p.size].max);
+      expect(matchPreset(p.size, [...p.picks].reverse())).toBe(p);
+      expect(matchPreset(p.size, p.picks.slice(1))).toBeUndefined();
+    }
+  });
+
+  it("the meat-free one has no meat", () => {
+    const picks = PRESETS.find((p) => p.id === "sinCarne")!.picks;
+    expect(picks.filter((id) => getIngredient(id).category === "meat")).toEqual([]);
+  });
+});
+
+describe("allergens", () => {
+  it("names each one once", () => {
+    expect(allergensIn(["brie", "gouda", "almendras", "galletas"])).toEqual(["milk", "gluten", "nuts"]);
+    expect(allergensIn(["mortadela", "uvas"])).toEqual(["nuts"]);
+    expect(allergensIn(["uvas", "salami"])).toEqual([]);
   });
 });

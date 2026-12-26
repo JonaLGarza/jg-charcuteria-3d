@@ -1,5 +1,6 @@
 /**
- * Renders public/poster.webp, the picture shown until the 3D scene starts.
+ * Renders the pictures taken from the 3D scene: public/poster.webp, shown until the scene starts, and
+ * public/board.webp, the full board at the end of the page.
  * Run it with `yarn dev` open, after changing the models or the opening shot: node scripts/poster.mjs
  */
 import { writeFileSync } from "node:fs";
@@ -34,4 +35,19 @@ const webp = await page.evaluate(async (data) => {
   return canvas.toDataURL("image/webp", 0.8).split(",")[1];
 }, `data:image/png;base64,${png.toString("base64")}`);
 writeFileSync(new URL("../public/poster.webp", import.meta.url), Buffer.from(webp, "base64"));
+
+// A small window draws faster, so the food has time to land and settle.
+await page.setViewportSize({ width: 400, height: 300 });
+const board = await page.evaluate(async () => {
+  // The dev server hands back the same module the page is running.
+  const { motion, useStore } = await import("/jg-charcuteria-3d/src/store.ts");
+  const { INGREDIENTS } = await import("/jg-charcuteria-3d/src/lib/ingredients.ts");
+  useStore.getState().load({ size: "l", picks: INGREDIENTS.map((i) => i.id) });
+  await new Promise((next) => setTimeout(next, 8000));
+  // Trim the empty space above and below the board.
+  const trimmed = Object.assign(document.createElement("canvas"), { width: 1240, height: 560 });
+  trimmed.getContext("2d").drawImage(motion.scene.photo(1400, 840), -62, -170);
+  return trimmed.toDataURL("image/webp", 0.8).split(",")[1];
+});
+writeFileSync(new URL("../public/board.webp", import.meta.url), Buffer.from(board, "base64"));
 await browser.close();
